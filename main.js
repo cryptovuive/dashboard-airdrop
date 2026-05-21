@@ -1,32 +1,27 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// Data file path
 const dataPath = path.join(app.getPath('userData'), 'projects.json');
 
 function loadData() {
   try {
-    if (fs.existsSync(dataPath)) {
-      return JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
-    }
+    if (fs.existsSync(dataPath)) return JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
   } catch (e) { console.error('Load error:', e); }
   return null;
 }
 
 function saveData(projects) {
-  try {
-    fs.writeFileSync(dataPath, JSON.stringify(projects, null, 2), 'utf-8');
-    return true;
-  } catch (e) { console.error('Save error:', e); return false; }
+  try { fs.writeFileSync(dataPath, JSON.stringify(projects, null, 2), 'utf-8'); return true; }
+  catch (e) { console.error('Save error:', e); return false; }
 }
 
 let mainWindow;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    width: 1480,
+    height: 920,
     minWidth: 1000,
     minHeight: 600,
     title: '🚀 Airdrop Manager',
@@ -42,16 +37,19 @@ function createWindow() {
 
   mainWindow.loadFile('renderer/index.html');
 
-  // Open external links in browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
   });
 }
 
-// IPC Handlers
+// IPC
 ipcMain.handle('load-data', () => loadData());
 ipcMain.handle('save-data', (_, projects) => saveData(projects));
+
+ipcMain.handle('open-link', (_, url) => {
+  if (url && url.startsWith('http')) shell.openExternal(url);
+});
 
 ipcMain.handle('export-data', async (_, projects) => {
   const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
@@ -71,9 +69,12 @@ ipcMain.handle('import-data', async () => {
     properties: ['openFile'],
   });
   if (canceled || !filePaths.length) return null;
-  try {
-    return JSON.parse(fs.readFileSync(filePaths[0], 'utf-8'));
-  } catch (e) { return null; }
+  try { return JSON.parse(fs.readFileSync(filePaths[0], 'utf-8')); }
+  catch { return null; }
+});
+
+ipcMain.handle('notify', (_, title, body) => {
+  try { new Notification({ title, body }).show(); } catch {}
 });
 
 app.whenReady().then(createWindow);
