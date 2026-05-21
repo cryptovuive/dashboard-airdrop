@@ -223,6 +223,30 @@ tbody tr:hover .actions-cell .btn{opacity:1}
 .daily-progress-bar{width:100%;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;margin-bottom:6px}
 .daily-progress-fill{height:100%;border-radius:4px;transition:width .3s;background:var(--green)}
 .daily-progress-text{font-size:12px;color:var(--text3);text-align:center}
+
+/* TERMINAL PANEL */
+.terminal-panel{display:none;height:220px;background:#0c0c0c;border-top:1px solid var(--border);flex-direction:column;flex-shrink:0}
+.terminal-panel.show{display:flex}
+.terminal-header{padding:6px 14px;background:#161616;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.terminal-title{font-size:12px;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:8px}
+.terminal-title .running-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.terminal-actions{display:flex;gap:4px}
+.terminal-body{flex:1;overflow-y:auto;padding:8px 14px;font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:12px;line-height:1.6;color:#cccccc;white-space:pre-wrap;word-break:break-all}
+.terminal-body .line-stdout{color:#cccccc}
+.terminal-body .line-stderr{color:#f48771}
+.terminal-body .line-exit{color:var(--yellow);font-style:italic}
+.terminal-body .line-error{color:var(--red);font-weight:600}
+.terminal-body .line-system{color:var(--text3);font-style:italic}
+
+/* RUN BUTTON */
+.btn-run{background:var(--green);color:white;padding:3px 8px;border-radius:4px;border:none;cursor:pointer;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:3px;transition:all .12s}
+.btn-run:hover{background:var(--green2)}
+.btn-run.running{background:var(--red);animation:pulse-bg 1.5s infinite}
+@keyframes pulse-bg{0%,100%{background:var(--red)}50%{background:#c0392b}}
+.btn-run.running:hover{background:#c0392b}
+
+.tool-path{font-size:10px;color:var(--text3);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;margin-top:1px}
 </style>
 </head>
 <body>
@@ -306,6 +330,7 @@ tbody tr:hover .actions-cell .btn{opacity:1}
           <th style="width:70px" onclick="sortBy('createdAt')" id="th-created">Ngày tạo <span class="sort-arrow">↕</span></th>
           <th>Ghi chú</th>
           <th style="width:80px">Thao tác</th>
+          <th style="width:70px">Run</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -333,6 +358,23 @@ tbody tr:hover .actions-cell .btn{opacity:1}
     <div class="daily-body" id="dailyBody"></div>
     <div class="daily-progress" id="dailyProgress"></div>
   </div>
+</div>
+
+<!-- TERMINAL PANEL -->
+<div class="terminal-panel" id="terminalPanel">
+  <div class="terminal-header">
+    <div class="terminal-title">
+      <span>⌨️ Terminal</span>
+      <span id="terminalProjectName" style="color:var(--accent)"></span>
+      <span class="running-dot" id="runningDot" style="display:none"></span>
+    </div>
+    <div class="terminal-actions">
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="clearTerminal()" title="Xóa log">🗑️</button>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="stopRunningScript()" title="Dừng" id="btnStop" style="display:none;color:var(--red)">⏹️</button>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="toggleTerminal()" title="Đóng">✕</button>
+    </div>
+  </div>
+  <div class="terminal-body" id="terminalBody"></div>
 </div>
 
 <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
@@ -364,6 +406,9 @@ tbody tr:hover .actions-cell .btn{opacity:1}
         <div class="form-group"><label>Ngày tham gia</label><input type="date" id="f-joinedAt"></div>
         <div class="form-group full"><label>Yêu cầu</label><input type="text" id="f-requirements" placeholder="Tweet, Like, KYC, Bridge..."></div>
         <div class="form-group full"><label>Link</label><input type="url" id="f-link" placeholder="https://..."></div>
+        <div class="form-group full"><label>Thư mục tool (chạy code auto)</label>
+          <div style="display:flex;gap:6px"><input type="text" id="f-toolFolder" placeholder="Đường dẫn folder chứa code auto..." style="flex:1"><button class="btn btn-ghost btn-sm" onclick="browseFolder()">📁 Chọn</button></div>
+        </div>
         <div class="form-group full">
           <label>Tasks (kéo để sắp xếp)</label>
           <div class="task-list" id="taskList"></div>
@@ -436,6 +481,7 @@ async function loadData(){
     if(!p.joinedAt)p.joinedAt='';
     if(!p.recurring)p.recurring='once';
     if(!p.lastDailyDone)p.lastDailyDone='';
+    if(!p.toolFolder)p.toolFolder='';
     if(p.order===undefined)p.order=999;
   });
   projects.sort((a,b)=>(a.order||0)-(b.order||0));
@@ -606,6 +652,7 @@ function renderTable(){
         <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();dupProject('${p.id}')" title="Nhân bản">📑</button>
         <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();delProject('${p.id}')" title="Xóa" style="color:var(--red)">🗑️</button>
       </div></td>
+      <td>${p.toolFolder?`<button class="btn-run ${runningProjects.has(p.id)?'running':''}" onclick="event.stopPropagation();handleRun('${p.id}')" title="${esc(p.toolFolder)}">${runningProjects.has(p.id)?'⏹️ Dừng':'▶️ Run'}</button><span class="tool-path">${esc(p.toolFolder.split(/[/\\\\]/).pop())}</span>`:'<span style="color:var(--text3);font-size:11px">—</span>'}</td>
     </tr>`;
   }).join('');
 }
@@ -630,6 +677,7 @@ function openModal(id){
       f('requirements').value=p.requirements||'';f('link').value=p.link||'';
       f('deadline').value=p.deadline||'';f('joinedAt').value=p.joinedAt||'';
       f('recurring').value=p.recurring||'once';f('notes').value=p.notes||'';
+      f('toolFolder').value=p.toolFolder||'';
       renderTaskInputs(p.tasks||[]);
       document.getElementById('modalMeta').textContent=`Tạo: ${new Date(p.createdAt).toLocaleDateString('vi')}`;
     }
@@ -640,6 +688,7 @@ function openModal(id){
     f('requirements').value='';f('link').value='';
     f('deadline').value='';f('joinedAt').value=new Date().toISOString().slice(0,10);
     f('recurring').value='once';f('notes').value='';
+    f('toolFolder').value='';
     renderTaskInputs([]);
     document.getElementById('modalMeta').textContent='';
   }
@@ -692,6 +741,7 @@ function saveProject(){
     deadline:document.getElementById('f-deadline').value,
     joinedAt:document.getElementById('f-joinedAt').value,
     recurring:document.getElementById('f-recurring').value,
+    toolFolder:document.getElementById('f-toolFolder').value.trim(),
     notes:document.getElementById('f-notes').value.trim(),
     tasks:getTasks()
   };
@@ -737,6 +787,7 @@ function openDetail(id){
     ${roiHtml}
     <div class="detail-section"><div class="detail-section-title">Yêu cầu</div><div style="font-size:12px;color:var(--text2)">${esc(p.requirements||'Không có')}</div></div>
     ${p.link?`<div class="detail-section"><div class="detail-section-title">Link</div><a onclick="openLink('${esc(p.link)}')" style="color:var(--accent);font-size:12px;cursor:pointer;word-break:break-all">${esc(p.link)}</a></div>`:''}
+    ${p.toolFolder?`<div class="detail-section"><div class="detail-section-title">Tool Folder</div><div style="display:flex;align-items:center;gap:8px"><code style="font-size:11px;color:var(--cyan);background:var(--bg);padding:4px 8px;border-radius:4px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.toolFolder)}</code><button class="btn btn-ghost btn-sm" onclick="openFolder('${esc(p.toolFolder)}')">📂</button></div><div style="margin-top:8px"><button class="btn btn-primary btn-sm" onclick="handleRun('${p.id}')" style="gap:6px">▶️ Chạy tool</button></div></div>`:''}
     <div class="detail-section"><div class="detail-section-title">Tasks (${(p.tasks||[]).filter(t=>t.done).length}/${(p.tasks||[]).length})</div><div class="detail-tasks">${tasksHtml}</div></div>
     ${p.notes?`<div class="detail-section"><div class="detail-section-title">Ghi chú</div><div style="font-size:12px;color:var(--text2)">${esc(p.notes)}</div></div>`:''}
     <div style="display:flex;gap:6px;margin-top:12px">
@@ -779,6 +830,115 @@ function toast(msg,type='info'){const t=document.getElementById('toast');t.inner
 
 function renderAll(){renderStats();renderTable();renderDailyPanel()}
 loadData();
+
+// --- RUN SCRIPTS & TERMINAL ---
+let runningProjects = new Set();
+let terminalOpen = false;
+let currentRunProject = null;
+
+async function browseFolder(){
+  if(window.electronAPI){
+    const folder=await window.electronAPI.selectFolder();
+    if(folder)document.getElementById('f-toolFolder').value=folder;
+  }
+}
+
+async function handleRun(projectId){
+  const p=projects.find(x=>x.id===projectId);if(!p||!p.toolFolder)return;
+  if(runningProjects.has(projectId)){stopRunningScript(projectId);return}
+
+  if(!window.electronAPI){toast('Chỉ hoạt động trên desktop app!','error');return}
+
+  const scripts=await window.electronAPI.scanScripts(p.toolFolder);
+  if(!scripts.length){toast('Không tìm thấy script nào trong folder!','error');return}
+
+  // If only one script or start.bat exists, run it directly
+  let target;
+  if(scripts.length===1||scripts[0].name.toLowerCase()==='start.bat'||scripts[0].name.toLowerCase()==='start.sh'){
+    target=scripts[0];
+  } else {
+    // Show picker
+    const options=scripts.map((s,i)=>`${i+1}. ${s.name} (${s.type})`).join('\n');
+    const choice=prompt(`Chọn script để chạy:\n${options}\n\nNhập số (1-${scripts.length}):`);
+    if(!choice)return;
+    const idx=parseInt(choice)-1;
+    if(isNaN(idx)||idx<0||idx>=scripts.length){toast('Lựa chọn không hợp lệ!','error');return}
+    target=scripts[idx];
+  }
+
+  // Open terminal
+  openTerminal(projectId, p.name);
+  appendTerminal(`🚀 Đang chạy: ${target.name}\n📁 Folder: ${p.toolFolder}\n${'─'.repeat(50)}\n`, 'system');
+
+  const result=await window.electronAPI.runScript({
+    projectId, folderPath:p.toolFolder, scriptName:target.name, scriptType:target.type
+  });
+
+  if(result.success){
+    runningProjects.add(projectId);
+    currentRunProject=projectId;
+    document.getElementById('runningDot').style.display='inline-block';
+    document.getElementById('btnStop').style.display='inline-flex';
+    toast(`▶️ Đang chạy ${target.name}!`,'success');
+    renderTable();
+  } else {
+    appendTerminal(`❌ Lỗi: ${result.error}\n`, 'error');
+    toast(`Lỗi: ${result.error}`,'error');
+  }
+}
+
+async function stopRunningScript(projectId){
+  if(!projectId)projectId=currentRunProject;
+  if(!projectId||!window.electronAPI)return;
+  await window.electronAPI.stopScript(projectId);
+  runningProjects.delete(projectId);
+  if(currentRunProject===projectId){
+    currentRunProject=null;
+    document.getElementById('runningDot').style.display='none';
+    document.getElementById('btnStop').style.display='none';
+  }
+  appendTerminal('\n⏹️ Đã dừng process\n', 'system');
+  toast('Đã dừng!','info');
+  renderTable();
+}
+
+function openTerminal(projectId, projectName){
+  terminalOpen=true;
+  document.getElementById('terminalPanel').classList.add('show');
+  document.getElementById('terminalProjectName').textContent=projectName||'';
+  currentRunProject=projectId;
+}
+
+function toggleTerminal(){
+  terminalOpen=!terminalOpen;
+  document.getElementById('terminalPanel').classList.toggle('show',terminalOpen);
+}
+
+function clearTerminal(){document.getElementById('terminalBody').innerHTML=''}
+
+function appendTerminal(text, type='stdout'){
+  const body=document.getElementById('terminalBody');
+  const line=document.createElement('div');
+  line.className=`line-${type}`;
+  line.textContent=text;
+  body.appendChild(line);
+  body.scrollTop=body.scrollHeight;
+}
+
+// Listen for script output from main process
+if(window.electronAPI){
+  window.electronAPI.onScriptOutput(({projectId, type, data})=>{
+    if(type==='exit'){
+      runningProjects.delete(projectId);
+      if(currentRunProject===projectId){
+        document.getElementById('runningDot').style.display='none';
+        document.getElementById('btnStop').style.display='none';
+      }
+      renderTable();
+    }
+    appendTerminal(data, type);
+  });
+}
 
 // --- KEYBOARD SHORTCUTS ---
 document.addEventListener('keydown',e=>{
