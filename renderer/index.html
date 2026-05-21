@@ -198,6 +198,31 @@ tbody tr:hover .actions-cell .btn{opacity:1}
 .toast-error{background:var(--red);color:white}
 .toast-info{background:var(--accent);color:white}
 .toast-warn{background:var(--yellow);color:#1a1a1a}
+
+/* RECURRING BADGE */
+.badge-recurring{padding:2px 8px;border-radius:5px;font-size:10px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.recurring-daily{background:rgba(249,115,22,.12);color:var(--orange)}
+.recurring-once{background:rgba(99,102,241,.12);color:var(--accent2)}
+.recurring-weekly{background:rgba(168,85,247,.12);color:var(--purple)}
+
+/* DAILY TRACKER PANEL */
+.daily-panel{display:none;width:320px;background:var(--surface);border-left:1px solid var(--border);flex-direction:column;flex-shrink:0;overflow:hidden}
+.daily-panel.show{display:flex}
+.daily-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.daily-header h3{font-size:14px;font-weight:700}
+.daily-body{flex:1;overflow-y:auto;padding:14px}
+.daily-date{font-size:12px;color:var(--text3);margin-bottom:12px;padding:8px 12px;background:var(--bg);border-radius:6px;text-align:center;font-weight:600}
+.daily-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-radius:8px;border:1px solid var(--border);margin-bottom:6px;transition:all .15s}
+.daily-item.done{border-color:var(--green);background:rgba(16,185,129,.04)}
+.daily-item .daily-check{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;font-size:12px}
+.daily-item .daily-check.checked{background:var(--green);border-color:var(--green);color:white}
+.daily-item .daily-info{flex:1;min-width:0}
+.daily-item .daily-name{font-size:13px;font-weight:600}
+.daily-item .daily-tasks{font-size:11px;color:var(--text3);margin-top:2px}
+.daily-progress{padding:14px 18px;border-top:1px solid var(--border)}
+.daily-progress-bar{width:100%;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;margin-bottom:6px}
+.daily-progress-fill{height:100%;border-radius:4px;transition:width .3s;background:var(--green)}
+.daily-progress-text{font-size:12px;color:var(--text3);text-align:center}
 </style>
 </head>
 <body>
@@ -225,6 +250,12 @@ tbody tr:hover .actions-cell .btn{opacity:1}
         <div class="nav-item" data-filter="Failed" onclick="setNavFilter(this,'Failed')"><span>❌</span><span>Failed</span><span class="count" id="count-failed">0</span></div>
       </div>
       <div class="nav-section">
+        <div class="nav-label">Tần suất</div>
+        <div class="nav-item" data-filter="recurring:daily" onclick="setNavFilter(this,'recurring:daily')"><span>🔄</span><span>Hàng ngày</span><span class="count" id="count-daily">0</span></div>
+        <div class="nav-item" data-filter="recurring:weekly" onclick="setNavFilter(this,'recurring:weekly')"><span>📅</span><span>Hàng tuần</span><span class="count" id="count-weekly">0</span></div>
+        <div class="nav-item" data-filter="recurring:once" onclick="setNavFilter(this,'recurring:once')"><span>1️⃣</span><span>Một lần</span><span class="count" id="count-once">0</span></div>
+      </div>
+      <div class="nav-section">
         <div class="nav-label">Phân loại</div>
         <div class="nav-item" data-filter="cat:DeFi" onclick="setNavFilter(this,'cat:DeFi')"><span>💰</span><span>DeFi</span></div>
         <div class="nav-item" data-filter="cat:Layer 2" onclick="setNavFilter(this,'cat:Layer 2')"><span>⛓️</span><span>Layer 2</span></div>
@@ -249,6 +280,7 @@ tbody tr:hover .actions-cell .btn{opacity:1}
       <div style="display:flex;gap:6px;margin-left:auto">
         <button class="btn btn-ghost btn-sm" onclick="doImport()">📥 Import</button>
         <button class="btn btn-ghost btn-sm" onclick="doExport()">📤 Export</button>
+        <button class="btn btn-ghost" onclick="toggleDailyPanel()" id="btnDaily" title="Daily Tracker">📋 Daily</button>
         <button class="btn btn-primary" onclick="openModal()">➕ Thêm</button>
       </div>
     </div>
@@ -268,6 +300,7 @@ tbody tr:hover .actions-cell .btn{opacity:1}
           <th>Yêu cầu</th>
           <th style="width:60px">Link</th>
           <th style="width:90px" onclick="sortBy('status')" id="th-status">Trạng thái <span class="sort-arrow">↕</span></th>
+          <th style="width:80px" onclick="sortBy('recurring')" id="th-recurring">Tần suất <span class="sort-arrow">↕</span></th>
           <th style="width:100px">Tasks</th>
           <th style="width:80px" onclick="sortBy('deadline')" id="th-deadline">Deadline <span class="sort-arrow">↕</span></th>
           <th style="width:70px" onclick="sortBy('createdAt')" id="th-created">Ngày tạo <span class="sort-arrow">↕</span></th>
@@ -290,6 +323,15 @@ tbody tr:hover .actions-cell .btn{opacity:1}
       <button class="modal-close" onclick="closeDetail()">✕</button>
     </div>
     <div class="detail-body" id="detailBody"></div>
+  </div>
+
+  <div class="daily-panel" id="dailyPanel">
+    <div class="daily-header">
+      <h3>📋 Daily Tracker</h3>
+      <button class="modal-close" onclick="toggleDailyPanel()">✕</button>
+    </div>
+    <div class="daily-body" id="dailyBody"></div>
+    <div class="daily-progress" id="dailyProgress"></div>
   </div>
 </div>
 
@@ -314,6 +356,9 @@ tbody tr:hover .actions-cell .btn{opacity:1}
         </div>
         <div class="form-group"><label>Trạng thái</label>
           <select id="f-status"><option value="New">🆕 Mới</option><option value="Farming" selected>⛏️ Farming</option><option value="Pending">⏳ Pending</option><option value="Waiting">💤 Waiting</option><option value="Done">✅ Done</option><option value="Failed">❌ Failed</option></select>
+        </div>
+        <div class="form-group"><label>Tần suất</label>
+          <select id="f-recurring"><option value="once">1️⃣ Một lần (xong là xong)</option><option value="daily">🔄 Hàng ngày (lặp lại)</option><option value="weekly">📅 Hàng tuần</option></select>
         </div>
         <div class="form-group"><label>Deadline</label><input type="date" id="f-deadline"></div>
         <div class="form-group"><label>Ngày tham gia</label><input type="date" id="f-joinedAt"></div>
@@ -353,23 +398,23 @@ let projects=[], editingId=null, sortField=null, sortDir='asc', navFilter='all',
 
 // --- DEFAULT DATA ---
 const DEFAULT=[
-  {id:gid(),name:'LayerEdge',category:'Infra',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Tweet, Like, Retweet',link:'https://layeredge.io',status:'Done',priority:'high',tasks:[{text:'Connect wallet',done:true},{text:'Follow Twitter',done:true},{text:'Retweet pinned',done:true}],notes:'Season 1 ended, wait S2',deadline:'',joinedAt:'2025-01-15',createdAt:Date.now(),order:0},
-  {id:gid(),name:'Pipe',category:'Infra',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'KYC, Discord',link:'https://pipe.network',status:'Farming',priority:'high',tasks:[{text:'Join Discord',done:true},{text:'Complete KYC',done:false},{text:'Run node',done:false}],notes:'',deadline:'2025-06-30',joinedAt:'2025-02-10',createdAt:Date.now(),order:1},
-  {id:gid(),name:'Gradient',category:'DePIN',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install extension',link:'https://gradient.network',status:'Farming',priority:'medium',tasks:[{text:'Install extension',done:true},{text:'Keep running',done:false}],notes:'Passive farming',deadline:'',joinedAt:'2025-03-01',createdAt:Date.now(),order:2},
-  {id:gid(),name:'Blockmesh',category:'DePIN',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install extension',link:'https://blockmesh.io',status:'Farming',priority:'medium',tasks:[{text:'Install extension',done:true},{text:'Connect wallet',done:false}],notes:'',deadline:'',joinedAt:'2025-03-05',createdAt:Date.now(),order:3},
-  {id:gid(),name:'Taker',category:'DeFi',wallets:5,balance:'$50',cost:'$15 gas',reward:'',requirements:'Swap, LP',link:'https://taker.xyz',status:'Pending',priority:'medium',tasks:[{text:'Swap tokens',done:true},{text:'Add liquidity',done:false}],notes:'Need ETH for gas',deadline:'2025-07-15',joinedAt:'2025-02-20',createdAt:Date.now(),order:4},
-  {id:gid(),name:'Bless',category:'Infra',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install extension',link:'https://bless.network',status:'Farming',priority:'medium',tasks:[{text:'Install extension',done:true},{text:'Run node',done:false}],notes:'',deadline:'',joinedAt:'2025-03-10',createdAt:Date.now(),order:5},
-  {id:gid(),name:'Nodepay',category:'AI',wallets:10,balance:'Free',cost:'0',reward:'$NP token',requirements:'Install extension',link:'https://nodepay.ai',status:'Done',priority:'low',tasks:[{text:'Install extension',done:true},{text:'Connect wallet',done:true}],notes:'Points distributed',deadline:'',joinedAt:'2024-12-01',createdAt:Date.now(),order:6},
-  {id:gid(),name:'Datagram',category:'DePIN',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://datagram.network',status:'Farming',priority:'medium',tasks:[{text:'Install node',done:true},{text:'Keep running 24/7',done:false}],notes:'',deadline:'',joinedAt:'2025-03-15',createdAt:Date.now(),order:7},
-  {id:gid(),name:'Hyperbolic',category:'AI',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Tweet, KYC',link:'https://hyperbolic.xyz',status:'Waiting',priority:'high',tasks:[{text:'Complete KYC',done:true},{text:'Follow Twitter',done:true}],notes:'Wait for TGE',deadline:'',joinedAt:'2025-01-20',createdAt:Date.now(),order:8},
-  {id:gid(),name:'Titan',category:'Infra',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://titan.xyz',status:'Farming',priority:'medium',tasks:[{text:'Install node',done:true},{text:'Maintain uptime',done:false}],notes:'',deadline:'',joinedAt:'2025-02-28',createdAt:Date.now(),order:9},
-  {id:gid(),name:'Coub',category:'Social',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Like, Share',link:'https://coub.com',status:'Done',priority:'low',tasks:[{text:'Like content',done:true},{text:'Share posts',done:true}],notes:'Points earned',deadline:'',joinedAt:'2024-11-15',createdAt:Date.now(),order:10},
-  {id:gid(),name:'Nock',category:'Infra',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://nock.io',status:'Farming',priority:'medium',tasks:[{text:'Setup node',done:true},{text:'Maintain',done:false}],notes:'',deadline:'',joinedAt:'2025-03-18',createdAt:Date.now(),order:11},
-  {id:gid(),name:'Mosaic',category:'DeFi',wallets:5,balance:'$100',cost:'$40 gas',reward:'',requirements:'Swap, LP, Stake',link:'https://mosaic.ag',status:'Pending',priority:'high',tasks:[{text:'Swap',done:false},{text:'Add LP',done:false},{text:'Stake tokens',done:false}],notes:'Need capital',deadline:'2025-08-01',joinedAt:'2025-04-01',createdAt:Date.now(),order:12},
-  {id:gid(),name:'Beacon',category:'Layer 2',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Bridge, Swap',link:'https://beacon.xyz',status:'New',priority:'high',tasks:[{text:'Bridge assets',done:false},{text:'Make swaps',done:false}],notes:'Just launched testnet',deadline:'2025-09-01',joinedAt:'',createdAt:Date.now(),order:13},
-  {id:gid(),name:'Nodle',category:'DePIN',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install app',link:'https://nodle.com',status:'Done',priority:'low',tasks:[{text:'Install app',done:true},{text:'Run in background',done:true}],notes:'Old project',deadline:'',joinedAt:'2024-10-01',createdAt:Date.now(),order:14},
-  {id:gid(),name:'Alter',category:'Social',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'KYC, Social tasks',link:'https://alter.xyz',status:'Pending',priority:'medium',tasks:[{text:'KYC verification',done:false},{text:'Social tasks',done:false}],notes:'',deadline:'',joinedAt:'2025-04-10',createdAt:Date.now(),order:15},
-  {id:gid(),name:'Switchboard',category:'Infra',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://switchboard.xyz',status:'Farming',priority:'medium',tasks:[{text:'Deploy oracle',done:true},{text:'Maintain node',done:false}],notes:'',deadline:'',joinedAt:'2025-03-22',createdAt:Date.now(),order:16},
+  {id:gid(),name:'LayerEdge',category:'Infra',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Tweet, Like, Retweet',link:'https://layeredge.io',status:'Done',priority:'high',recurring:'once',tasks:[{text:'Connect wallet',done:true},{text:'Follow Twitter',done:true},{text:'Retweet pinned',done:true}],notes:'Season 1 ended, wait S2',deadline:'',joinedAt:'2025-01-15',createdAt:Date.now(),order:0},
+  {id:gid(),name:'Pipe',category:'Infra',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'KYC, Discord',link:'https://pipe.network',status:'Farming',priority:'high',recurring:'daily',tasks:[{text:'Join Discord',done:true},{text:'Complete KYC',done:false},{text:'Run node',done:false}],notes:'',deadline:'2025-06-30',joinedAt:'2025-02-10',createdAt:Date.now(),order:1,lastDailyDone:''},
+  {id:gid(),name:'Gradient',category:'DePIN',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install extension',link:'https://gradient.network',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Install extension',done:true},{text:'Keep running',done:false}],notes:'Passive farming',deadline:'',joinedAt:'2025-03-01',createdAt:Date.now(),order:2,lastDailyDone:''},
+  {id:gid(),name:'Blockmesh',category:'DePIN',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install extension',link:'https://blockmesh.io',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Install extension',done:true},{text:'Connect wallet',done:false}],notes:'',deadline:'',joinedAt:'2025-03-05',createdAt:Date.now(),order:3,lastDailyDone:''},
+  {id:gid(),name:'Taker',category:'DeFi',wallets:5,balance:'$50',cost:'$15 gas',reward:'',requirements:'Swap, LP',link:'https://taker.xyz',status:'Pending',priority:'medium',recurring:'once',tasks:[{text:'Swap tokens',done:true},{text:'Add liquidity',done:false}],notes:'Need ETH for gas',deadline:'2025-07-15',joinedAt:'2025-02-20',createdAt:Date.now(),order:4},
+  {id:gid(),name:'Bless',category:'Infra',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install extension',link:'https://bless.network',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Install extension',done:true},{text:'Run node',done:false}],notes:'',deadline:'',joinedAt:'2025-03-10',createdAt:Date.now(),order:5,lastDailyDone:''},
+  {id:gid(),name:'Nodepay',category:'AI',wallets:10,balance:'Free',cost:'0',reward:'$NP token',requirements:'Install extension',link:'https://nodepay.ai',status:'Done',priority:'low',recurring:'daily',tasks:[{text:'Install extension',done:true},{text:'Connect wallet',done:true}],notes:'Points distributed',deadline:'',joinedAt:'2024-12-01',createdAt:Date.now(),order:6},
+  {id:gid(),name:'Datagram',category:'DePIN',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://datagram.network',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Install node',done:true},{text:'Keep running 24/7',done:false}],notes:'',deadline:'',joinedAt:'2025-03-15',createdAt:Date.now(),order:7,lastDailyDone:''},
+  {id:gid(),name:'Hyperbolic',category:'AI',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Tweet, KYC',link:'https://hyperbolic.xyz',status:'Waiting',priority:'high',recurring:'once',tasks:[{text:'Complete KYC',done:true},{text:'Follow Twitter',done:true}],notes:'Wait for TGE',deadline:'',joinedAt:'2025-01-20',createdAt:Date.now(),order:8},
+  {id:gid(),name:'Titan',category:'Infra',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://titan.xyz',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Install node',done:true},{text:'Maintain uptime',done:false}],notes:'',deadline:'',joinedAt:'2025-02-28',createdAt:Date.now(),order:9,lastDailyDone:''},
+  {id:gid(),name:'Coub',category:'Social',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Like, Share',link:'https://coub.com',status:'Done',priority:'low',recurring:'once',tasks:[{text:'Like content',done:true},{text:'Share posts',done:true}],notes:'Points earned',deadline:'',joinedAt:'2024-11-15',createdAt:Date.now(),order:10},
+  {id:gid(),name:'Nock',category:'Infra',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://nock.io',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Setup node',done:true},{text:'Maintain',done:false}],notes:'',deadline:'',joinedAt:'2025-03-18',createdAt:Date.now(),order:11,lastDailyDone:''},
+  {id:gid(),name:'Mosaic',category:'DeFi',wallets:5,balance:'$100',cost:'$40 gas',reward:'',requirements:'Swap, LP, Stake',link:'https://mosaic.ag',status:'Pending',priority:'high',recurring:'once',tasks:[{text:'Swap',done:false},{text:'Add LP',done:false},{text:'Stake tokens',done:false}],notes:'Need capital',deadline:'2025-08-01',joinedAt:'2025-04-01',createdAt:Date.now(),order:12},
+  {id:gid(),name:'Beacon',category:'Layer 2',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Bridge, Swap',link:'https://beacon.xyz',status:'New',priority:'high',recurring:'once',tasks:[{text:'Bridge assets',done:false},{text:'Make swaps',done:false}],notes:'Just launched testnet',deadline:'2025-09-01',joinedAt:'',createdAt:Date.now(),order:13},
+  {id:gid(),name:'Nodle',category:'DePIN',wallets:10,balance:'Free',cost:'0',reward:'',requirements:'Install app',link:'https://nodle.com',status:'Done',priority:'low',recurring:'once',tasks:[{text:'Install app',done:true},{text:'Run in background',done:true}],notes:'Old project',deadline:'',joinedAt:'2024-10-01',createdAt:Date.now(),order:14},
+  {id:gid(),name:'Alter',category:'Social',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'KYC, Social tasks',link:'https://alter.xyz',status:'Pending',priority:'medium',recurring:'weekly',tasks:[{text:'KYC verification',done:false},{text:'Social tasks',done:false}],notes:'',deadline:'',joinedAt:'2025-04-10',createdAt:Date.now(),order:15},
+  {id:gid(),name:'Switchboard',category:'Infra',wallets:5,balance:'Free',cost:'0',reward:'',requirements:'Run node',link:'https://switchboard.xyz',status:'Farming',priority:'medium',recurring:'daily',tasks:[{text:'Deploy oracle',done:true},{text:'Maintain node',done:false}],notes:'',deadline:'',joinedAt:'2025-03-22',createdAt:Date.now(),order:16,lastDailyDone:''},
 ];
 
 function gid(){return Math.random().toString(36).substr(2,9)}
@@ -389,6 +434,8 @@ async function loadData(){
     if(!p.reward)p.reward='';
     if(!p.deadline)p.deadline='';
     if(!p.joinedAt)p.joinedAt='';
+    if(!p.recurring)p.recurring='once';
+    if(!p.lastDailyDone)p.lastDailyDone='';
     if(p.order===undefined)p.order=999;
   });
   projects.sort((a,b)=>(a.order||0)-(b.order||0));
@@ -444,6 +491,9 @@ function renderStats(){
   document.getElementById('count-waiting').textContent=projects.filter(p=>p.status==='Waiting').length;
   document.getElementById('count-new').textContent=projects.filter(p=>p.status==='New').length;
   document.getElementById('count-failed').textContent=projects.filter(p=>p.status==='Failed').length;
+  document.getElementById('count-daily').textContent=projects.filter(p=>p.recurring==='daily').length;
+  document.getElementById('count-weekly').textContent=projects.filter(p=>p.recurring==='weekly').length;
+  document.getElementById('count-once').textContent=projects.filter(p=>p.recurring==='once').length;
 }
 
 // --- SORT ---
@@ -480,6 +530,7 @@ function renderTable(){
   let list=projects.filter(p=>{
     if(navFilter!=='all'){
       if(navFilter.startsWith('cat:')){if(p.category!==navFilter.slice(4))return false}
+      else if(navFilter.startsWith('recurring:')){if(p.recurring!==navFilter.slice(10))return false}
       else if(p.status!==navFilter)return false;
     }
     if(search){
@@ -512,6 +563,9 @@ function renderTable(){
     const stCls={Done:'badge-done',Pending:'badge-pending',Farming:'badge-farming',Waiting:'badge-waiting',Failed:'badge-failed',New:'badge-new'}[p.status]||'badge-waiting';
     const priCls={high:'priority-high',medium:'priority-medium',low:'priority-low'}[p.priority]||'priority-medium';
     const stIcon={Done:'✅',Pending:'⏳',Farming:'⛏️',Waiting:'💤',Failed:'❌',New:'🆕'}[p.status]||'📋';
+    const recCls={daily:'recurring-daily',once:'recurring-once',weekly:'recurring-weekly'}[p.recurring]||'recurring-once';
+    const recIcon={daily:'🔄',once:'1️⃣',weekly:'📅'}[p.recurring]||'1️⃣';
+    const recLabel={daily:'Hàng ngày',once:'Một lần',weekly:'Hàng tuần'}[p.recurring]||'Một lần';
     const tasks=p.tasks||[];
     const done=tasks.filter(t=>t.done).length;
     const total=tasks.length;
@@ -542,6 +596,7 @@ function renderTable(){
       <td><span class="req-text" title="${esc(p.requirements||'')}">${esc(p.requirements||'—')}</span></td>
       <td class="link-cell">${p.link?`<a onclick="openLink('${esc(p.link)}')">🔗</a>`:'—'}</td>
       <td><span class="badge ${stCls}">${stIcon} ${esc(p.status)}</span></td>
+      <td><span class="badge-recurring ${recCls}">${recIcon} ${recLabel}</span></td>
       <td><div class="tasks-cell"><div class="tasks-bar"><div class="tasks-bar-fill" style="width:${pct}%;background:${barColor}"></div></div><span class="tasks-count">${done}/${total}</span></div></td>
       <td>${dlHtml}</td>
       <td><span class="date-text">${created.slice(5)}</span></td>
@@ -574,7 +629,7 @@ function openModal(id){
       f('priority').value=p.priority||'medium';f('status').value=p.status||'Farming';
       f('requirements').value=p.requirements||'';f('link').value=p.link||'';
       f('deadline').value=p.deadline||'';f('joinedAt').value=p.joinedAt||'';
-      f('notes').value=p.notes||'';
+      f('recurring').value=p.recurring||'once';f('notes').value=p.notes||'';
       renderTaskInputs(p.tasks||[]);
       document.getElementById('modalMeta').textContent=`Tạo: ${new Date(p.createdAt).toLocaleDateString('vi')}`;
     }
@@ -584,7 +639,7 @@ function openModal(id){
     f('priority').value='medium';f('status').value='Farming';
     f('requirements').value='';f('link').value='';
     f('deadline').value='';f('joinedAt').value=new Date().toISOString().slice(0,10);
-    f('notes').value='';
+    f('recurring').value='once';f('notes').value='';
     renderTaskInputs([]);
     document.getElementById('modalMeta').textContent='';
   }
@@ -636,6 +691,7 @@ function saveProject(){
     link:document.getElementById('f-link').value.trim(),
     deadline:document.getElementById('f-deadline').value,
     joinedAt:document.getElementById('f-joinedAt').value,
+    recurring:document.getElementById('f-recurring').value,
     notes:document.getElementById('f-notes').value.trim(),
     tasks:getTasks()
   };
@@ -672,6 +728,7 @@ function openDetail(id){
       <div class="detail-row"><span class="label">Phân loại</span><span class="value">${esc(p.category)}</span></div>
       <div class="detail-row"><span class="label">Ưu tiên</span><span class="value">${p.priority==='high'?'🔴 Cao':p.priority==='medium'?'🟡 TB':'🟢 Thấp'}</span></div>
       <div class="detail-row"><span class="label">Trạng thái</span><span class="value">${stIcon} ${esc(p.status)}</span></div>
+      <div class="detail-row"><span class="label">Tần suất</span><span class="value">${p.recurring==='daily'?'🔄 Hàng ngày':p.recurring==='weekly'?'📅 Hàng tuần':'1️⃣ Một lần'}</span></div>
       <div class="detail-row"><span class="label">Số ví</span><span class="value" style="color:var(--accent)">${p.wallets||0}</span></div>
       <div class="detail-row"><span class="label">Số dư</span><span class="value" style="color:var(--green)">${esc(p.balance||'—')}</span></div>
       ${p.deadline?`<div class="detail-row"><span class="label">Deadline</span><span class="value">${p.deadline}</span></div>`:''}
@@ -720,7 +777,7 @@ async function doImport(){
 
 function toast(msg,type='info'){const t=document.getElementById('toast');t.innerHTML=`${type==='success'?'✅':type==='error'?'❌':type==='warn'?'⚠️':'ℹ️'} ${msg}`;t.className=`toast toast-${type} show`;setTimeout(()=>t.classList.remove('show'),3000)}
 
-function renderAll(){renderStats();renderTable()}
+function renderAll(){renderStats();renderTable();renderDailyPanel()}
 loadData();
 
 // --- KEYBOARD SHORTCUTS ---
@@ -729,7 +786,95 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();document.getElementById('searchBox').focus()}
   if((e.ctrlKey||e.metaKey)&&e.key==='n'){e.preventDefault();openModal()}
   if(e.key==='Delete'&&selectedId&&!document.getElementById('modalOverlay').classList.contains('show')){delProject(selectedId)}
+  if((e.ctrlKey||e.metaKey)&&e.key==='d'){e.preventDefault();toggleDailyPanel()}
 });
+
+// --- DAILY TRACKER ---
+let dailyPanelOpen=false;
+function toggleDailyPanel(){
+  dailyPanelOpen=!dailyPanelOpen;
+  document.getElementById('dailyPanel').classList.toggle('show',dailyPanelOpen);
+  document.getElementById('btnDaily').classList.toggle('btn-primary',dailyPanelOpen);
+  document.getElementById('btnDaily').classList.toggle('btn-ghost',!dailyPanelOpen);
+  if(dailyPanelOpen)renderDailyPanel();
+}
+
+function todayStr(){return new Date().toISOString().slice(0,10)}
+
+function renderDailyPanel(){
+  if(!dailyPanelOpen)return;
+  const today=todayStr();
+  const dailyProjects=projects.filter(p=>p.recurring==='daily'&&p.status!=='Done'&&p.status!=='Failed');
+  const weeklyProjects=projects.filter(p=>p.recurring==='weekly'&&p.status!=='Done'&&p.status!=='Failed');
+
+  const allItems=[...dailyProjects,...weeklyProjects];
+  const doneToday=allItems.filter(p=>p.lastDailyDone===today).length;
+  const total=allItems.length;
+  const pct=total?Math.round(doneToday/total*100):0;
+
+  const now=new Date();
+  const dayNames=['CN','T2','T3','T4','T5','T6','T7'];
+  const dateStr=`${dayNames[now.getDay()]}, ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
+
+  let html=`<div class="daily-date">📅 ${dateStr}</div>`;
+
+  if(dailyProjects.length){
+    html+=`<div style="font-size:11px;color:var(--orange);font-weight:600;margin-bottom:8px;padding:0 4px">🔄 HÀNG NGÀY (${dailyProjects.length})</div>`;
+    dailyProjects.forEach(p=>{
+      const done=p.lastDailyDone===today;
+      const tasks=p.tasks||[];
+      const taskNames=tasks.map(t=>t.text).join(', ');
+      html+=`<div class="daily-item ${done?'done':''}" onclick="toggleDailyDone('${p.id}')">
+        <div class="daily-check ${done?'checked':''}">${done?'✓':''}</div>
+        <div class="daily-info">
+          <div class="daily-name">${esc(p.name)}</div>
+          <div class="daily-tasks">${esc(taskNames)||'Không có task'}</div>
+        </div>
+      </div>`;
+    });
+  }
+
+  if(weeklyProjects.length){
+    html+=`<div style="font-size:11px;color:var(--purple);font-weight:600;margin:${dailyProjects.length?'12px':'0'} 0 8px;padding:0 4px">📅 HÀNG TUẦN (${weeklyProjects.length})</div>`;
+    weeklyProjects.forEach(p=>{
+      const done=p.lastDailyDone===today;
+      const tasks=p.tasks||[];
+      const taskNames=tasks.map(t=>t.text).join(', ');
+      html+=`<div class="daily-item ${done?'done':''}" onclick="toggleDailyDone('${p.id}')">
+        <div class="daily-check ${done?'checked':''}">${done?'✓':''}</div>
+        <div class="daily-info">
+          <div class="daily-name">${esc(p.name)}</div>
+          <div class="daily-tasks">${esc(taskNames)||'Không có task'}</div>
+        </div>
+      </div>`;
+    });
+  }
+
+  if(!allItems.length){
+    html+=`<div style="text-align:center;padding:40px 20px;color:var(--text3)">
+      <div style="font-size:40px;opacity:.3;margin-bottom:8px">😴</div>
+      <div style="font-size:13px">Không có kèo daily/weekly nào</div>
+      <div style="font-size:12px;margin-top:4px">Thêm dự án với tần suất "Hàng ngày" hoặc "Hàng tuần"</div>
+    </div>`;
+  }
+
+  document.getElementById('dailyBody').innerHTML=html;
+
+  const barColor=pct===100?'var(--green)':pct>=50?'var(--accent)':'var(--yellow)';
+  document.getElementById('dailyProgress').innerHTML=`
+    <div class="daily-progress-bar"><div class="daily-progress-fill" style="width:${pct}%;background:${barColor}"></div></div>
+    <div class="daily-progress-text">${doneToday}/${total} hoàn thành hôm nay ${pct===100?'🎉':''}</div>
+  `;
+}
+
+function toggleDailyDone(projectId){
+  const p=projects.find(x=>x.id===projectId);if(!p)return;
+  const today=todayStr();
+  p.lastDailyDone=p.lastDailyDone===today?'':today;
+  savePersist();renderDailyPanel();renderTable();
+  if(p.lastDailyDone===today)toast(`✅ ${p.name} - Đã xong hôm nay!`,'success');
+  else toast(`↩️ ${p.name} - Bỏ đánh dấu`,'info');
+}
 </script>
 </body>
 </html>
