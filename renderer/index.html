@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Airdrop Manager</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e17;--surface:#111827;--surface2:#1a2332;--surface3:#1e293b;
+  --border:#1e2d3d;--border2:#2d3f54;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --accent:#6366f1;--accent2:#818cf8;--accent3:#4f46e5;
+  --green:#10b981;--green2:#059669;
+  --yellow:#f59e0b;--yellow2:#d97706;
+  --red:#ef4444;--red2:#dc2626;
+  --blue:#3b82f6;--purple:#a855f7;--cyan:#06b6d4;--orange:#f97316;--pink:#ec4899;
+}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* TITLEBAR (drag region) */
+.titlebar{-webkit-app-region:drag;height:32px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;flex-shrink:0}
+.titlebar-text{font-size:12px;color:var(--text2);font-weight:500}
+
+/* LAYOUT */
+.app{display:flex;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{width:260px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-header{padding:20px;border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{font-size:28px}
+.logo-text{font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
+.sidebar-nav{flex:1;overflow-y:auto;padding:12px}
+.nav-section{margin-bottom:20px}
+.nav-label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3);padding:8px 12px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--text2);transition:all .15s;margin-bottom:2px}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--accent);color:white}
+.nav-item .count{margin-left:auto;background:var(--surface2);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;color:var(--text3)}
+.nav-item.active .count{background:rgba(255,255,255,.2);color:rgba(255,255,255,.8)}
+
+.sidebar-footer{padding:12px;border-top:1px solid var(--border)}
+.sidebar-btn{width:100%;padding:10px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--text2);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s}
+.sidebar-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(99,102,241,.05)}
+
+/* MAIN CONTENT */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOOLBAR */
+.toolbar{padding:16px 24px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.search-wrap{position:relative;flex:1;max-width:400px}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:14px}
+.search-box{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 12px 9px 36px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+.search-box:focus{border-color:var(--accent)}
+.search-box::placeholder{color:var(--text3)}
+
+.toolbar-group{display:flex;gap:8px;align-items:center}
+.btn{padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;transition:all .15s;-webkit-app-region:no-drag}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:white}
+.btn-primary:hover{background:var(--accent2)}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-danger{background:var(--red);color:white}
+.btn-danger:hover{background:var(--red2)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-icon{padding:8px;min-width:34px;justify-content:center}
+
+/* STATS STRIP */
+.stats-strip{display:flex;gap:1px;padding:0 24px;background:var(--border);flex-shrink:0}
+.stat-item{flex:1;padding:14px 16px;background:var(--surface);display:flex;align-items:center;gap:12px}
+.stat-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.stat-info .stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px}
+.stat-info .stat-value{font-size:22px;font-weight:700;line-height:1.2}
+
+/* TABLE AREA */
+.table-area{flex:1;overflow:auto;padding:0}
+table{width:100%;border-collapse:collapse}
+thead{position:sticky;top:0;z-index:10}
+th{background:var(--surface2);padding:10px 14px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--text3);border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;font-weight:600}
+th:hover{color:var(--accent)}
+th .sort-arrow{margin-left:4px;opacity:.3;font-size:10px}
+th.sorted{color:var(--accent)}
+th.sorted .sort-arrow{opacity:1}
+
+td{padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+tbody tr{transition:background .1s}
+tbody tr:hover{background:var(--surface2)}
+tbody tr.selected{background:rgba(99,102,241,.1);border-left:3px solid var(--accent)}
+
+/* Cell styles */
+.cell-project{display:flex;align-items:center;gap:10px}
+.priority-indicator{width:3px;height:28px;border-radius:2px;flex-shrink:0}
+.priority-high{background:var(--red)}
+.priority-medium{background:var(--yellow)}
+.priority-low{background:var(--green)}
+.project-info .project-name{font-weight:600;font-size:13px;line-height:1.3}
+.project-info .project-sub{font-size:11px;color:var(--text3)}
+
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap;gap:4px}
+.badge-done{background:rgba(16,185,129,.12);color:var(--green)}
+.badge-pending{background:rgba(245,158,11,.12);color:var(--yellow)}
+.badge-farming{background:rgba(99,102,241,.12);color:var(--accent2)}
+.badge-waiting{background:rgba(148,163,184,.12);color:var(--text2)}
+.badge-failed{background:rgba(239,68,68,.12);color:var(--red)}
+.badge-new{background:rgba(6,182,212,.12);color:var(--cyan)}
+
+.badge-cat{padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.cat-defi{background:rgba(99,102,241,.1);color:var(--accent2)}
+.cat-layer2{background:rgba(168,85,247,.1);color:var(--purple)}
+.cat-infra{background:rgba(6,182,212,.1);color:var(--cyan)}
+.cat-social{background:rgba(249,115,22,.1);color:var(--orange)}
+.cat-ai{background:rgba(236,72,153,.1);color:var(--pink)}
+.cat-depin{background:rgba(16,185,129,.1);color:var(--green)}
+.cat-gaming{background:rgba(245,158,11,.1);color:var(--yellow)}
+.cat-other{background:rgba(148,163,184,.1);color:var(--text2)}
+
+.wallet-num{font-weight:700;color:var(--accent);font-size:14px}
+.balance-text{color:var(--green);font-weight:600;font-size:13px}
+.req-text{font-size:12px;color:var(--text2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-cell a{color:var(--accent);text-decoration:none;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.link-cell a:hover{text-decoration:underline}
+.tasks-cell{display:flex;align-items:center;gap:6px}
+.tasks-bar{width:60px;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.tasks-bar-fill{height:100%;border-radius:3px;transition:width .3s}
+.tasks-count{font-size:11px;color:var(--text3);white-space:nowrap}
+.notes-text{font-size:12px;color:var(--text3);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.actions-cell{display:flex;gap:2px}
+.actions-cell .btn{opacity:.6;transition:opacity .15s}
+tbody tr:hover .actions-cell .btn{opacity:1}
+
+/* EMPTY STATE */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text3);gap:12px;padding:40px}
+.empty-state .icon{font-size:56px;opacity:.4}
+.empty-state h3{font-size:18px;color:var(--text2)}
+.empty-state p{font-size:14px}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);z-index:1000;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;width:700px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.6);animation:modalIn .2s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.modal-header h2{font-size:16px;font-weight:700}
+.modal-close{background:none;border:none;color:var(--text3);font-size:20px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1}
+.modal-close:hover{background:var(--surface2);color:var(--text)}
+.modal-body{padding:24px;overflow-y:auto;flex:1}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group.full{grid-column:1/-1}
+.form-group label{font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px}
+.form-group input,.form-group select,.form-group textarea{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none;transition:border-color .2s;font-family:inherit}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent)}
+.form-group textarea{resize:vertical;min-height:70px}
+.form-group select{cursor:pointer}
+.modal-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+
+/* TASK LIST IN MODAL */
+.task-list{display:flex;flex-direction:column;gap:6px}
+.task-item{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg);border-radius:6px;border:1px solid var(--border)}
+.task-item input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+.task-item input[type=text]{background:transparent;border:none;color:var(--text);font-size:13px;flex:1;outline:none}
+.task-item .task-rm{background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0 2px;line-height:1}
+.task-item .task-rm:hover{color:var(--red)}
+
+/* DETAIL PANEL */
+.detail-panel{display:none;width:360px;background:var(--surface);border-left:1px solid var(--border);flex-direction:column;flex-shrink:0;overflow:hidden}
+.detail-panel.show{display:flex}
+.detail-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.detail-header h3{font-size:15px;font-weight:700}
+.detail-body{flex:1;overflow-y:auto;padding:20px}
+.detail-section{margin-bottom:20px}
+.detail-section-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text3);margin-bottom:10px;font-weight:600}
+.detail-row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px}
+.detail-row .label{color:var(--text3)}
+.detail-row .value{font-weight:500}
+.detail-tasks{display:flex;flex-direction:column;gap:6px}
+.detail-task{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px}
+.detail-task input[type=checkbox]{accent-color:var(--accent)}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:10px;font-size:13px;font-weight:500;z-index:2000;transform:translateY(80px);opacity:0;transition:all .3s;box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;align-items:center;gap:8px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-success{background:var(--green);color:white}
+.toast-error{background:var(--red);color:white}
+.toast-info{background:var(--accent);color:white}
+
+/* Context Menu */
+.ctx-menu{position:fixed;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:999;min-width:180px;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none}
+.ctx-menu.show{display:block}
+.ctx-item{padding:8px 12px;border-radius:6px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--text)}
+.ctx-item:hover{background:var(--surface2)}
+.ctx-item.danger{color:var(--red)}
+.ctx-sep{height:1px;background:var(--border);margin:4px 0}
+</style>
+</head>
+<body>
+
+<div class="titlebar"><span class="titlebar-text">🚀 Airdrop Manager v1.0</span></div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo"><span class="logo-icon">🚀</span><span class="logo-text">Airdrop</span></div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Tổng quan</div>
+        <div class="nav-item active" data-filter="all" onclick="setNavFilter(this,'all')">
+          <span>📊</span><span>Tất cả dự án</span><span class="count" id="count-all">0</span>
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Trạng thái</div>
+        <div class="nav-item" data-filter="Farming" onclick="setNavFilter(this,'Farming')">
+          <span>⛏️</span><span>Đang Farm</span><span class="count" id="count-farming">0</span>
+        </div>
+        <div class="nav-item" data-filter="Pending" onclick="setNavFilter(this,'Pending')">
+          <span>⏳</span><span>Chờ xử lý</span><span class="count" id="count-pending">0</span>
+        </div>
+        <div class="nav-item" data-filter="Done" onclick="setNavFilter(this,'Done')">
+          <span>✅</span><span>Hoàn thành</span><span class="count" id="count-done">0</span>
+        </div>
+        <div class="nav-item" data-filter="Waiting" onclick="setNavFilter(this,'Waiting')">
+          <span>💤</span><span>Chờ kết quả</span><span class="count" id="count-waiting">0</span>
+        </div>
+        <div class="nav-item" data-filter="New" onclick="setNavFilter(this,'New')">
+          <span>🆕</span><span>Mới</span><span class="count" id="count-new">0</span>
+        </div>
+        <div class="nav-item" data-filter="Failed" onclick="setNavFilter(this,'Failed')">
+          <span>❌</span><span>Thất bại</span><span class="count" id="count-failed">0</span>
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Phân loại</div>
+        <div class="nav-item" data-filter="cat:DeFi" onclick="setNavFilter(this,'cat:DeFi')">
+          <span>💰</span><span>DeFi</span>
+        </div>
+        <div class="nav-item" data-filter="cat:Layer 2" onclick="setNavFilter(this,'cat:Layer 2')">
+          <span>⛓️</span><span>Layer 2</span>
+        </div>
+        <div class="nav-item" data-filter="cat:Infra" onclick="setNavFilter(this,'cat:Infra')">
+          <span>🏗️</span><span>Infra</span>
+        </div>
+        <div class="nav-item" data-filter="cat:AI" onclick="setNavFilter(this,'cat:AI')">
+          <span>🤖</span><span>AI</span>
+        </div>
+        <div class="nav-item" data-filter="cat:DePIN" onclick="setNavFilter(this,'cat:DePIN')">
+          <span>📡</span><span>DePIN</span>
+        </div>
+        <div class="nav-item" data-filter="cat:Social" onclick="setNavFilter(this,'cat:Social')">
+          <span>💬</span><span>Social</span>
+        </div>
+        <div class="nav-item" data-filter="cat:Gaming" onclick="setNavFilter(this,'cat:Gaming')">
+          <span>🎮</span><span>Gaming</span>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <button class="sidebar-btn" onclick="openModal()">➕ Thêm dự án mới</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="search-box" id="searchBox" placeholder="Tìm dự án... (Ctrl+K)" oninput="renderTable()">
+      </div>
+      <div class="toolbar-group" style="margin-left:auto">
+        <button class="btn btn-ghost btn-sm" onclick="doImport()">📥 Import</button>
+        <button class="btn btn-ghost btn-sm" onclick="doExport()">📤 Export</button>
+        <button class="btn btn-primary" onclick="openModal()">➕ Thêm dự án</button>
+      </div>
+    </div>
+
+    <div class="stats-strip" id="statsStrip"></div>
+
+    <div class="table-area" id="tableArea">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:220px" onclick="sortBy('name')" id="th-name">Dự án <span class="sort-arrow">↕</span></th>
+            <th style="width:100px" onclick="sortBy('category')" id="th-category">Phân loại <span class="sort-arrow">↕</span></th>
+            <th style="width:70px" onclick="sortBy('wallets')" id="th-wallets">Ví <span class="sort-arrow">↕</span></th>
+            <th style="width:90px" onclick="sortBy('balance')" id="th-balance">Số dư <span class="sort-arrow">↕</span></th>
+            <th>Yêu cầu</th>
+            <th style="width:80px">Link</th>
+            <th style="width:100px" onclick="sortBy('status')" id="th-status">Trạng thái <span class="sort-arrow">↕</span></th>
+            <th style="width:120px">Tasks</th>
+            <th>Ghi chú</th>
+            <th style="width:100px">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" style="display:none">
+        <div class="icon">📋</div>
+        <h3>Chưa có dự án nào</h3>
+        <p>Thêm dự án airdrop đầu tiên để bắt đầu</p>
+        <button class="btn btn-primary" onclick="openModal()">➕ Thêm dự án</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-header">
+      <h3 id="detailTitle">Chi tiết</h3>
+      <button class="modal-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Thêm dự án mới</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Tên dự án *</label>
+          <input type="text" id="f-name" placeholder="VD: LayerEdge">
+        </div>
+        <div class="form-group">
+          <label>Phân loại</label>
+          <select id="f-category">
+            <option value="DeFi">💰 DeFi</option>
+            <option value="Layer 2">⛓️ Layer 2</option>
+            <option value="Infra">🏗️ Infra</option>
+            <option value="Social">💬 Social</option>
+            <option value="AI">🤖 AI</option>
+            <option value="DePIN">📡 DePIN</option>
+            <option value="Gaming">🎮 Gaming</option>
+            <option value="Other">📦 Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Số ví</label>
+          <input type="number" id="f-wallets" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label>Số dư ví</label>
+          <input type="text" id="f-balance" placeholder="VD: Free, $100...">
+        </div>
+        <div class="form-group">
+          <label>Ưu tiên</label>
+          <select id="f-priority">
+            <option value="high">🔴 Cao</option>
+            <option value="medium" selected>🟡 Trung bình</option>
+            <option value="low">🟢 Thấp</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Trạng thái</label>
+          <select id="f-status">
+            <option value="New">🆕 Mới</option>
+            <option value="Farming" selected>⛏️ Farming</option>
+            <option value="Pending">⏳ Pending</option>
+            <option value="Waiting">💤 Waiting</option>
+            <option value="Done">✅ Done</option>
+            <option value="Failed">❌ Failed</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Yêu cầu</label>
+          <input type="text" id="f-requirements" placeholder="VD: Tweet, Like, KYC, Bridge...">
+        </div>
+        <div class="form-group full">
+          <label>Link</label>
+          <input type="url" id="f-link" placeholder="https://...">
+        </div>
+        <div class="form-group full">
+          <label>Tasks</label>
+          <div class="task-list" id="taskList"></div>
+          <button class="btn btn-ghost btn-sm" onclick="addTaskInput()" style="margin-top:8px;align-self:flex-start">+ Thêm task</button>
+        </div>
+        <div class="form-group full">
+          <label>Ghi chú</label>
+          <textarea id="f-notes" placeholder="Ghi chú thêm..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span style="font-size:12px;color:var(--text3)" id="modalMeta"></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+        <button class="btn btn-primary" onclick="saveProject()">💾 Lưu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div class="ctx-menu" id="ctxMenu">
+  <div class="ctx-item" onclick="ctxAction('edit')">✏️ Sửa</div>
+  <div class="ctx-item" onclick="ctxAction('detail')">📋 Chi tiết</div>
+  <div class="ctx-item" onclick="ctxAction('duplicate')">📑 Nhân bản</div>
+  <div class="ctx-item" onclick="ctxAction('toggleStatus')">🔄 Đổi trạng thái</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item danger" onclick="ctxAction('delete')">🗑️ Xóa</div>
+</div>
+
+<input type="file" id="importFile" accept=".json" style="display:none">
+<div class="toast" id="toast"></div>
+
+<script>
+// STATE
+let projects = [];
+let editingId = null;
+let sortField = null;
+let sortDir = 'asc';
+let navFilter = 'all';
+let selectedId = null;
+let ctxTargetId = null;
+
+// DEFAULT DATA
+const DEFAULT_PROJECTS = [
+  {id:gid(),name:'LayerEdge',category:'Infra',wallets:10,balance:'Free',requirements:'Tweet, Like, Retweet',link:'https://layeredge.io',status:'Done',priority:'high',tasks:['Connect wallet','Follow Twitter','Retweet pinned'],notes:'Season 1 ended, wait S2',createdAt:Date.now()},
+  {id:gid(),name:'Pipe',category:'Infra',wallets:10,balance:'Free',requirements:'KYC, Discord',link:'https://pipe.network',status:'Farming',priority:'high',tasks:['Join Discord','Complete KYC','Run node'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Gradient',category:'DePIN',wallets:10,balance:'Free',requirements:'Install extension',link:'https://gradient.network',status:'Farming',priority:'medium',tasks:['Install extension','Keep running'],notes:'Passive farming',createdAt:Date.now()},
+  {id:gid(),name:'Blockmesh',category:'DePIN',wallets:10,balance:'Free',requirements:'Install extension',link:'https://blockmesh.io',status:'Farming',priority:'medium',tasks:['Install extension','Connect wallet'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Taker',category:'DeFi',wallets:5,balance:'$50',requirements:'Swap, LP',link:'https://taker.xyz',status:'Pending',priority:'medium',tasks:['Swap tokens','Add liquidity'],notes:'Need ETH for gas',createdAt:Date.now()},
+  {id:gid(),name:'Bless',category:'Infra',wallets:10,balance:'Free',requirements:'Install extension',link:'https://bless.network',status:'Farming',priority:'medium',tasks:['Install extension','Run node'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Nodepay',category:'AI',wallets:10,balance:'Free',requirements:'Install extension',link:'https://nodepay.ai',status:'Done',priority:'low',tasks:['Install extension','Connect wallet'],notes:'Points distributed',createdAt:Date.now()},
+  {id:gid(),name:'Datagram',category:'DePIN',wallets:5,balance:'Free',requirements:'Run node',link:'https://datagram.network',status:'Farming',priority:'medium',tasks:['Install node','Keep running 24/7'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Hyperbolic',category:'AI',wallets:10,balance:'Free',requirements:'Tweet, KYC',link:'https://hyperbolic.xyz',status:'Waiting',priority:'high',tasks:['Complete KYC','Follow Twitter'],notes:'Wait for TGE',createdAt:Date.now()},
+  {id:gid(),name:'Titan',category:'Infra',wallets:5,balance:'Free',requirements:'Run node',link:'https://titan.xyz',status:'Farming',priority:'medium',tasks:['Install node','Maintain uptime'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Coub',category:'Social',wallets:10,balance:'Free',requirements:'Like, Share',link:'https://coub.com',status:'Done',priority:'low',tasks:['Like content','Share posts'],notes:'Points earned',createdAt:Date.now()},
+  {id:gid(),name:'Nock',category:'Infra',wallets:5,balance:'Free',requirements:'Run node',link:'https://nock.io',status:'Farming',priority:'medium',tasks:['Setup node','Maintain'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Mosaic',category:'DeFi',wallets:5,balance:'$100',requirements:'Swap, LP, Stake',link:'https://mosaic.ag',status:'Pending',priority:'high',tasks:['Swap','Add LP','Stake tokens'],notes:'Need capital',createdAt:Date.now()},
+  {id:gid(),name:'Beacon',category:'Layer 2',wallets:10,balance:'Free',requirements:'Bridge, Swap',link:'https://beacon.xyz',status:'New',priority:'high',tasks:['Bridge assets','Make swaps'],notes:'Just launched testnet',createdAt:Date.now()},
+  {id:gid(),name:'Nodle',category:'DePIN',wallets:10,balance:'Free',requirements:'Install app',link:'https://nodle.com',status:'Done',priority:'low',tasks:['Install app','Run in background'],notes:'Old project',createdAt:Date.now()},
+  {id:gid(),name:'Alter',category:'Social',wallets:5,balance:'Free',requirements:'KYC, Social tasks',link:'https://alter.xyz',status:'Pending',priority:'medium',tasks:['KYC verification','Social tasks'],notes:'',createdAt:Date.now()},
+  {id:gid(),name:'Switchboard',category:'Infra',wallets:5,balance:'Free',requirements:'Run node',link:'https://switchboard.xyz',status:'Farming',priority:'medium',tasks:['Deploy oracle','Maintain node'],notes:'',createdAt:Date.now()},
+];
+
+function gid(){return Math.random().toString(36).substr(2,9)}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+// PERSISTENCE (Electron or localStorage fallback)
+async function loadData(){
+  if(window.electronAPI){
+    const data = await window.electronAPI.loadData();
+    projects = data || DEFAULT_PROJECTS;
+  } else {
+    const saved = localStorage.getItem('airdrop_projects');
+    projects = saved ? JSON.parse(saved) : DEFAULT_PROJECTS;
+  }
+  renderAll();
+}
+async function savePersist(){
+  if(window.electronAPI){
+    await window.electronAPI.saveData(projects);
+  } else {
+    localStorage.setItem('airdrop_projects', JSON.stringify(projects));
+  }
+}
+
+// STATS
+function renderStats(){
+  const t=projects.length, f=projects.filter(p=>p.status==='Farming').length,
+    d=projects.filter(p=>p.status==='Done').length,
+    pe=projects.filter(p=>p.status==='Pending').length,
+    w=projects.filter(p=>p.status==='Waiting').length,
+    tw=projects.reduce((s,p)=>s+(parseInt(p.wallets)||0),0);
+
+  document.getElementById('statsStrip').innerHTML=`
+    <div class="stat-item"><div class="stat-icon" style="background:rgba(99,102,241,.1);color:var(--accent)">📊</div><div class="stat-info"><div class="stat-label">Tổng dự án</div><div class="stat-value" style="color:var(--accent)">${t}</div></div></div>
+    <div class="stat-item"><div class="stat-icon" style="background:rgba(99,102,241,.1);color:var(--accent2)">⛏️</div><div class="stat-info"><div class="stat-label">Đang farm</div><div class="stat-value" style="color:var(--accent2)">${f}</div></div></div>
+    <div class="stat-item"><div class="stat-icon" style="background:rgba(16,185,129,.1);color:var(--green)">✅</div><div class="stat-info"><div class="stat-label">Hoàn thành</div><div class="stat-value" style="color:var(--green)">${d}</div></div></div>
+    <div class="stat-item"><div class="stat-icon" style="background:rgba(245,158,11,.1);color:var(--yellow)">⏳</div><div class="stat-info"><div class="stat-label">Chờ xử lý</div><div class="stat-value" style="color:var(--yellow)">${pe}</div></div></div>
+    <div class="stat-item"><div class="stat-icon" style="background:rgba(6,182,212,.1);color:var(--cyan)">💼</div><div class="stat-info"><div class="stat-label">Tổng ví</div><div class="stat-value" style="color:var(--cyan)">${tw}</div></div></div>
+  `;
+
+  // Sidebar counts
+  document.getElementById('count-all').textContent=t;
+  document.getElementById('count-farming').textContent=f;
+  document.getElementById('count-pending').textContent=pe;
+  document.getElementById('count-done').textContent=d;
+  document.getElementById('count-waiting').textContent=w;
+  document.getElementById('count-new').textContent=projects.filter(p=>p.status==='New').length;
+  document.getElementById('count-failed').textContent=projects.filter(p=>p.status==='Failed').length;
+}
+
+// NAV FILTER
+function setNavFilter(el,filter){
+  navFilter=filter;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+// SORT
+function sortBy(field){
+  if(sortField===field) sortDir=sortDir==='asc'?'desc':'asc';
+  else{sortField=field;sortDir='asc'}
+  document.querySelectorAll('th').forEach(t=>t.classList.remove('sorted'));
+  document.getElementById('th-'+field)?.classList.add('sorted');
+  renderTable();
+}
+
+// RENDER TABLE
+function renderTable(){
+  const search=document.getElementById('searchBox').value.toLowerCase();
+  let list=projects.filter(p=>{
+    // Nav filter
+    if(navFilter!=='all'){
+      if(navFilter.startsWith('cat:')){
+        if(p.category!==navFilter.slice(4)) return false;
+      } else {
+        if(p.status!==navFilter) return false;
+      }
+    }
+    // Search
+    if(search){
+      const hay=`${p.name} ${p.category} ${p.requirements} ${p.notes} ${p.status}`.toLowerCase();
+      if(!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  // Sort
+  if(sortField){
+    list.sort((a,b)=>{
+      let va=a[sortField]||'', vb=b[sortField]||'';
+      if(sortField==='wallets'){va=+va||0;vb=+vb||0}
+      if(sortField==='balance'){va=parseFloat(String(va).replace(/[^0-9.]/g,''))||0;vb=parseFloat(String(vb).replace(/[^0-9.]/g,''))||0}
+      if(typeof va==='string')va=va.toLowerCase();
+      if(typeof vb==='string')vb=vb.toLowerCase();
+      return va<vb?(sortDir==='asc'?-1:1):va>vb?(sortDir==='asc'?1:-1):0;
+    });
+  }
+
+  const tbody=document.getElementById('tbody');
+  const empty=document.getElementById('emptyState');
+
+  if(!list.length){
+    tbody.innerHTML='';
+    empty.style.display='flex';
+    return;
+  }
+  empty.style.display='none';
+
+  tbody.innerHTML=list.map(p=>{
+    const catCls={DeFi:'cat-defi','Layer 2':'cat-layer2',Infra:'cat-infra',Social:'cat-social',AI:'cat-ai',DePIN:'cat-depin',Gaming:'cat-gaming'}[p.category]||'cat-other';
+    const stCls={Done:'badge-done',Pending:'badge-pending',Farming:'badge-farming',Waiting:'badge-waiting',Failed:'badge-failed',New:'badge-new'}[p.status]||'badge-waiting';
+    const priCls={high:'priority-high',medium:'priority-medium',low:'priority-low'}[p.priority]||'priority-medium';
+    const stIcon={Done:'✅',Pending:'⏳',Farming:'⛏️',Waiting:'💤',Failed:'❌',New:'🆕'}[p.status]||'📋';
+    const tasks=p.tasks||[];
+    const total=tasks.length;
+    const pct=total?100:0;
+    const barColor=pct===100?'var(--green)':pct>50?'var(--accent)':'var(--yellow)';
+
+    return `<tr class="${selectedId===p.id?'selected':''}" ondblclick="openDetail('${p.id}')" oncontextmenu="showCtx(event,'${p.id}')">
+      <td><div class="cell-project"><div class="priority-indicator ${priCls}"></div><div class="project-info"><div class="project-name">${esc(p.name)}</div><div class="project-sub">${esc(p.category)}</div></div></div></td>
+      <td><span class="badge-cat ${catCls}">${esc(p.category)}</span></td>
+      <td><span class="wallet-num">${p.wallets||0}</span></td>
+      <td><span class="balance-text">${esc(p.balance||'—')}</span></td>
+      <td><span class="req-text" title="${esc(p.requirements||'')}">${esc(p.requirements||'—')}</span></td>
+      <td class="link-cell">${p.link?`<a href="${esc(p.link)}" onclick="event.preventDefault();window.electronAPI?require('electron').shell.openExternal('${esc(p.link)}'):window.open('${esc(p.link)}')">🔗 Mở</a>`:'—'}</td>
+      <td><span class="badge ${stCls}">${stIcon} ${esc(p.status)}</span></td>
+      <td><div class="tasks-cell"><div class="tasks-bar"><div class="tasks-bar-fill" style="width:${pct}%;background:${barColor}"></div></div><span class="tasks-count">${total} task</span></div></td>
+      <td><span class="notes-text" title="${esc(p.notes||'')}">${esc(p.notes||'—')}</span></td>
+      <td><div class="actions-cell">
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();openModal('${p.id}')" title="Sửa">✏️</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();dupProject('${p.id}')" title="Nhân bản">📑</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();delProject('${p.id}')" title="Xóa" style="color:var(--red)">🗑️</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// MODAL
+function openModal(id){
+  editingId=id||null;
+  document.getElementById('modalTitle').textContent=id?'✏️ Sửa dự án':'➕ Thêm dự án mới';
+  document.getElementById('modalOverlay').classList.add('show');
+
+  const f=(v)=>document.getElementById('f-'+v);
+  if(id){
+    const p=projects.find(x=>x.id===id);
+    if(p){
+      f('name').value=p.name;f('category').value=p.category;f('wallets').value=p.wallets||'';
+      f('balance').value=p.balance||'';f('priority').value=p.priority||'medium';
+      f('status').value=p.status||'Farming';f('requirements').value=p.requirements||'';
+      f('link').value=p.link||'';f('notes').value=p.notes||'';
+      renderTaskInputs(p.tasks||[]);
+      document.getElementById('modalMeta').textContent=`Tạo: ${new Date(p.createdAt).toLocaleDateString('vi')}`;
+    }
+  } else {
+    f('name').value='';f('category').value='DeFi';f('wallets').value='';
+    f('balance').value='';f('priority').value='medium';f('status').value='Farming';
+    f('requirements').value='';f('link').value='';f('notes').value='';
+    renderTaskInputs([]);
+    document.getElementById('modalMeta').textContent='';
+  }
+  setTimeout(()=>f('name').focus(),100);
+}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('show');editingId=null}
+
+function renderTaskInputs(tasks){
+  const list=document.getElementById('taskList');
+  if(!tasks.length)tasks=[''];
+  list.innerHTML=tasks.map((t,i)=>`<div class="task-item"><input type="checkbox" disabled><input type="text" value="${esc(t)}" placeholder="Task ${i+1}..."><button class="task-rm" onclick="this.parentElement.remove()">✕</button></div>`).join('');
+}
+function addTaskInput(){
+  const list=document.getElementById('taskList');
+  const div=document.createElement('div');div.className='task-item';
+  div.innerHTML=`<input type="checkbox" disabled><input type="text" placeholder="Task mới..."><button class="task-rm" onclick="this.parentElement.remove()">✕</button>`;
+  list.appendChild(div);div.querySelector('input[type=text]').focus();
+}
+function getTasks(){return[...document.querySelectorAll('#taskList .task-item input[type=text]')].map(i=>i.value.trim()).filter(Boolean)}
+
+function saveProject(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){toast('Nhập tên dự án!','error');return}
+  const data={
+    name,category:document.getElementById('f-category').value,
+    wallets:parseInt(document.getElementById('f-wallets').value)||0,
+    balance:document.getElementById('f-balance').value.trim()||'Free',
+    priority:document.getElementById('f-priority').value,
+    status:document.getElementById('f-status').value,
+    requirements:document.getElementById('f-requirements').value.trim(),
+    link:document.getElementById('f-link').value.trim(),
+    notes:document.getElementById('f-notes').value.trim(),
+    tasks:getTasks()
+  };
+  if(editingId){const i=projects.findIndex(p=>p.id===editingId);if(i>=0)projects[i]={...projects[i],...data};toast('Đã cập nhật!','success')}
+  else{projects.push({id:gid(),...data,createdAt:Date.now()});toast('Đã thêm dự án!','success')}
+  savePersist();closeModal();renderAll();
+}
+
+// ACTIONS
+function dupProject(id){const p=projects.find(x=>x.id===id);if(p){projects.push({...p,id:gid(),name:p.name+' (Copy)',createdAt:Date.now()});savePersist();renderAll();toast('Đã nhân bản!','success')}}
+function delProject(id){if(confirm('Xóa dự án này?')){projects=projects.filter(p=>p.id!==id);savePersist();renderAll();toast('Đã xóa!','info')}}
+
+// DETAIL PANEL
+function openDetail(id){
+  selectedId=id;
+  const p=projects.find(x=>x.id===id);if(!p)return;
+  document.getElementById('detailPanel').classList.add('show');
+  document.getElementById('detailTitle').textContent=p.name;
+
+  const stIcon={Done:'✅',Pending:'⏳',Farming:'⛏️',Waiting:'💤',Failed:'❌',New:'🆕'}[p.status]||'📋';
+  const tasksHtml=(p.tasks||[]).map(t=>`<div class="detail-task"><input type="checkbox" checked disabled><span>${esc(t)}</span></div>`).join('')||'<div style="color:var(--text3);font-size:13px">Không có task</div>';
+
+  document.getElementById('detailBody').innerHTML=`
+    <div class="detail-section">
+      <div class="detail-section-title">Thông tin</div>
+      <div class="detail-row"><span class="label">Phân loại</span><span class="value">${esc(p.category)}</span></div>
+      <div class="detail-row"><span class="label">Ưu tiên</span><span class="value">${p.priority==='high'?'🔴 Cao':p.priority==='medium'?'🟡 Trung bình':'🟢 Thấp'}</span></div>
+      <div class="detail-row"><span class="label">Trạng thái</span><span class="value">${stIcon} ${esc(p.status)}</span></div>
+      <div class="detail-row"><span class="label">Số ví</span><span class="value" style="color:var(--accent)">${p.wallets||0}</span></div>
+      <div class="detail-row"><span class="label">Số dư</span><span class="value" style="color:var(--green)">${esc(p.balance||'—')}</span></div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Yêu cầu</div>
+      <div style="font-size:13px;color:var(--text2)">${esc(p.requirements||'Không có')}</div>
+    </div>
+    ${p.link?`<div class="detail-section"><div class="detail-section-title">Link</div><a href="${esc(p.link)}" style="color:var(--accent);font-size:13px;word-break:break-all">${esc(p.link)}</a></div>`:''}
+    <div class="detail-section">
+      <div class="detail-section-title">Tasks (${(p.tasks||[]).length})</div>
+      <div class="detail-tasks">${tasksHtml}</div>
+    </div>
+    ${p.notes?`<div class="detail-section"><div class="detail-section-title">Ghi chú</div><div style="font-size:13px;color:var(--text2)">${esc(p.notes)}</div></div>`:''}
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-primary btn-sm" onclick="openModal('${p.id}')">✏️ Sửa</button>
+      <button class="btn btn-ghost btn-sm" onclick="delProject('${p.id}')">🗑️ Xóa</button>
+    </div>
+  `;
+  renderTable();
+}
+function closeDetail(){selectedId=null;document.getElementById('detailPanel').classList.remove('show');renderTable()}
+
+// CONTEXT MENU
+function showCtx(e,id){
+  e.preventDefault();ctxTargetId=id;
+  const menu=document.getElementById('ctxMenu');
+  menu.style.left=e.clientX+'px';menu.style.top=e.clientY+'px';
+  menu.classList.add('show');
+  const hide=()=>{menu.classList.remove('show');document.removeEventListener('click',hide)};
+  setTimeout(()=>document.addEventListener('click',hide),10);
+}
+function ctxAction(action){
+  if(!ctxTargetId)return;
+  if(action==='edit')openModal(ctxTargetId);
+  else if(action==='detail')openDetail(ctxTargetId);
+  else if(action==='duplicate')dupProject(ctxTargetId);
+  else if(action==='delete')delProject(ctxTargetId);
+  else if(action==='toggleStatus'){
+    const p=projects.find(x=>x.id===ctxTargetId);
+    if(p){const cycle=['New','Farming','Pending','Waiting','Done','Failed'];const i=cycle.indexOf(p.status);p.status=cycle[(i+1)%cycle.length];savePersist();renderAll();toast('Đã đổi trạng thái!','info')}
+  }
+}
+
+// IMPORT / EXPORT
+async function doExport(){
+  if(window.electronAPI){await window.electronAPI.exportData(projects);toast('Đã export!','success')}
+  else{const b=new Blob([JSON.stringify(projects,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`airdrop-${new Date().toISOString().slice(0,10)}.json`;a.click();toast('Đã export!','success')}
+}
+async function doImport(){
+  if(window.electronAPI){
+    const data=await window.electronAPI.importData();
+    if(data&&Array.isArray(data)){projects=data;savePersist();renderAll();toast(`Đã import ${data.length} dự án!`,'success')}
+    else if(data)toast('File không hợp lệ!','error');
+  } else {
+    document.getElementById('importFile').click();
+  }
+}
+document.getElementById('importFile')?.addEventListener('change',function(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(Array.isArray(d)){projects=d;savePersist();renderAll();toast(`Đã import ${d.length} dự án!`,'success')}}catch(e){toast('Lỗi đọc file!','error')}};r.readAsText(f);e.target.value='';
+});
+
+// TOAST
+function toast(msg,type='info'){const t=document.getElementById('toast');t.innerHTML=`${type==='success'?'✅':type==='error'?'❌':'ℹ️'} ${msg}`;t.className=`toast toast-${type} show`;setTimeout(()=>t.classList.remove('show'),2500)}
+
+// RENDER ALL
+function renderAll(){renderStats();renderTable()}
+
+// INIT
+loadData();
+
+// KEYBOARD
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeModal();closeDetail()}
+  if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();document.getElementById('searchBox').focus()}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Airdrop Manager</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e17;--surface:#111827;--surface2:#1a2332;--border:#1e2d3d;
+  --text:#e2e8f0;--text2:#94a3b8;--accent:#6366f1;--accent2:#818cf8;
+  --green:#10b981;--yellow:#f59e0b;--red:#ef4444;--blue:#3b82f6;--purple:#a855f7;--cyan:#06b6d4;
+  --orange:#f97316;
+}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* HEADER */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px)}
+.header-left{display:flex;align-items:center;gap:16px}
+.logo{font-size:28px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-icon{font-size:32px}
+.header-right{display:flex;align-items:center;gap:12px}
+
+/* STATS BAR */
+.stats-bar{display:flex;gap:12px;padding:20px 32px;overflow-x:auto}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;min-width:180px;flex:1;transition:all .2s}
+.stat-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.stat-label{font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.stat-value{font-size:28px;font-weight:700}
+.stat-sub{font-size:12px;color:var(--text2);margin-top:2px}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;gap:12px;padding:12px 32px;flex-wrap:wrap}
+.search-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 16px;color:var(--text);font-size:14px;width:300px;outline:none;transition:border-color .2s}
+.search-box:focus{border-color:var(--accent)}
+.search-box::placeholder{color:var(--text2)}
+
+.btn{padding:10px 20px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;transition:all .2s}
+.btn-primary{background:var(--accent);color:white}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-1px)}
+.btn-success{background:var(--green);color:white}
+.btn-success:hover{opacity:.9}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:6px}
+.btn-danger{background:var(--red);color:white}
+.btn-danger:hover{opacity:.9}
+
+.filter-group{display:flex;gap:8px;margin-left:auto}
+.filter-chip{padding:6px 14px;border-radius:20px;font-size:12px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;transition:all .2s}
+.filter-chip.active{background:var(--accent);border-color:var(--accent);color:white}
+.filter-chip:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+
+/* TABLE */
+.table-wrap{padding:0 32px 32px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:1200px}
+thead{position:sticky;top:72px;z-index:10}
+th{background:var(--surface2);padding:12px 14px;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--text2);border-bottom:2px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--accent)}
+th .sort-icon{margin-left:4px;opacity:.4}
+th.sorted .sort-icon{opacity:1;color:var(--accent)}
+
+td{padding:12px 14px;border-bottom:1px solid var(--border);font-size:14px;vertical-align:middle}
+tr{transition:background .15s}
+tr:hover{background:var(--surface2)}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-done{background:rgba(16,185,129,.15);color:var(--green)}
+.badge-pending{background:rgba(245,158,11,.15);color:var(--yellow)}
+.badge-farming{background:rgba(99,102,241,.15);color:var(--accent2)}
+.badge-waiting{background:rgba(148,163,184,.15);color:var(--text2)}
+.badge-failed{background:rgba(239,68,68,.15);color:var(--red)}
+.badge-new{background:rgba(6,182,212,.15);color:var(--cyan)}
+
+.badge-cat{padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
+.cat-defi{background:rgba(99,102,241,.15);color:var(--accent2)}
+.cat-layer2{background:rgba(168,85,247,.15);color:var(--purple)}
+.cat-infra{background:rgba(6,182,212,.15);color:var(--cyan)}
+.cat-social{background:rgba(249,115,22,.15);color:var(--orange)}
+.cat-ai{background:rgba(236,72,153,.15);color:#ec4899}
+.cat-depin{background:rgba(16,185,129,.15);color:var(--green)}
+.cat-gaming{background:rgba(245,158,11,.15);color:var(--yellow)}
+.cat-other{background:rgba(148,163,184,.15);color:var(--text2)}
+
+.priority-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.priority-high{background:var(--red)}
+.priority-medium{background:var(--yellow)}
+.priority-low{background:var(--green)}
+
+.link-btn{color:var(--accent);text-decoration:none;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.link-btn:hover{text-decoration:underline}
+
+.actions-cell{display:flex;gap:4px}
+
+.project-name{font-weight:600;color:var(--text)}
+.project-name small{display:block;color:var(--text2);font-weight:400;font-size:12px}
+
+.wallet-info{font-size:13px}
+.wallet-count{font-weight:600;color:var(--accent)}
+.balance{color:var(--green);font-weight:500}
+
+.notes-cell{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--text2)}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:1000;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:680px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-header h2{font-size:18px;font-weight:700}
+.modal-close{background:none;border:none;color:var(--text2);font-size:24px;cursor:pointer;padding:4px 8px;border-radius:6px}
+.modal-close:hover{background:var(--surface2);color:var(--text)}
+.modal-body{padding:24px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group.full{grid-column:1/-1}
+.form-group label{font-size:13px;font-weight:600;color:var(--text2)}
+.form-group input,.form-group select,.form-group textarea{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent)}
+.form-group textarea{resize:vertical;min-height:80px;font-family:inherit}
+.form-group select{cursor:pointer}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+
+/* TASK CHECKLIST */
+.task-list{display:flex;flex-direction:column;gap:8px}
+.task-item{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)}
+.task-item input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+.task-item input[type=text]{background:transparent;border:none;color:var(--text);font-size:14px;flex:1;outline:none}
+.task-item .task-remove{background:none;border:none;color:var(--text2);cursor:pointer;font-size:18px;padding:0 4px}
+.task-item .task-remove:hover{color:var(--red)}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:80px 20px;color:var(--text2)}
+.empty-state .icon{font-size:64px;margin-bottom:16px;opacity:.5}
+.empty-state h3{font-size:20px;margin-bottom:8px;color:var(--text)}
+.empty-state p{margin-bottom:24px}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;padding:14px 24px;border-radius:10px;font-size:14px;font-weight:500;z-index:2000;transform:translateY(100px);opacity:0;transition:all .3s;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-success{background:var(--green);color:white}
+.toast-error{background:var(--red);color:white}
+.toast-info{background:var(--accent);color:white}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .header{padding:12px 16px}
+  .stats-bar{padding:12px 16px;gap:8px}
+  .stat-card{min-width:140px;padding:12px}
+  .toolbar{padding:12px 16px}
+  .search-box{width:100%}
+  .table-wrap{padding:0 0 24px}
+  .modal{margin:16px;width:calc(100% - 32px)}
+  .form-grid{grid-template-columns:1fr}
+}
+
+/* ANIMATIONS */
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.animate-in{animation:fadeIn .3s ease}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <span class="logo-icon">🚀</span>
+    <span class="logo">Airdrop Manager</span>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-outline btn-sm" onclick="exportData()">📤 Export</button>
+    <button class="btn btn-outline btn-sm" onclick="importData()">📥 Import</button>
+    <button class="btn btn-primary" onclick="openModal()">➕ Thêm dự án</button>
+  </div>
+</div>
+
+<div class="stats-bar" id="statsBar"></div>
+
+<div class="toolbar">
+  <input type="text" class="search-box" id="searchBox" placeholder="🔍 Tìm kiếm dự án..." oninput="renderTable()">
+  <div class="filter-group" id="filterGroup"></div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortBy('name')" id="th-name">Tên dự án <span class="sort-icon">↕</span></th>
+        <th onclick="sortBy('category')" id="th-category">Phân loại <span class="sort-icon">↕</span></th>
+        <th onclick="sortBy('wallets')" id="th-wallets">Số ví <span class="sort-icon">↕</span></th>
+        <th onclick="sortBy('balance')" id="th-balance">Số dư ví <span class="sort-icon">↕</span></th>
+        <th>Yêu cầu</th>
+        <th>Link</th>
+        <th onclick="sortBy('status')" id="th-status">Trạng thái <span class="sort-icon">↕</span></th>
+        <th>Task</th>
+        <th>Ghi chú</th>
+        <th>Thao tác</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="icon">📋</div>
+    <h3>Chưa có dự án nào</h3>
+    <p>Thêm dự án airdrop đầu tiên để bắt đầu theo dõi</p>
+    <button class="btn btn-primary" onclick="openModal()">➕ Thêm dự án</button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal animate-in">
+    <div class="modal-header">
+      <h2 id="modalTitle">Thêm dự án mới</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Tên dự án *</label>
+          <input type="text" id="f-name" placeholder="VD: LayerEdge">
+        </div>
+        <div class="form-group">
+          <label>Phân loại</label>
+          <select id="f-category">
+            <option value="DeFi">DeFi</option>
+            <option value="Layer 2">Layer 2</option>
+            <option value="Infra">Infra</option>
+            <option value="Social">Social</option>
+            <option value="AI">AI</option>
+            <option value="DePIN">DePIN</option>
+            <option value="Gaming">Gaming</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Số ví</label>
+          <input type="number" id="f-wallets" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label>Số dư ví ($)</label>
+          <input type="text" id="f-balance" placeholder="VD: $100 hoặc Miễn phí">
+        </div>
+        <div class="form-group">
+          <label>Ưu tiên</label>
+          <select id="f-priority">
+            <option value="medium">Trung bình</option>
+            <option value="high">Cao</option>
+            <option value="low">Thấp</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Trạng thái</label>
+          <select id="f-status">
+            <option value="Farming">Farming</option>
+            <option value="Pending">Pending</option>
+            <option value="Done">Done</option>
+            <option value="Waiting">Waiting</option>
+            <option value="New">New</option>
+            <option value="Failed">Failed</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Yêu cầu</label>
+          <input type="text" id="f-requirements" placeholder="VD: Tweet, Like, Retweet, KYC...">
+        </div>
+        <div class="form-group full">
+          <label>Link</label>
+          <input type="url" id="f-link" placeholder="https://...">
+        </div>
+        <div class="form-group full">
+          <label>Tasks (mỗi dòng 1 task)</label>
+          <div class="task-list" id="taskList"></div>
+          <button class="btn btn-outline btn-sm" onclick="addTaskInput()" style="margin-top:8px;align-self:flex-start">+ Thêm task</button>
+        </div>
+        <div class="form-group full">
+          <label>Ghi chú</label>
+          <textarea id="f-notes" placeholder="Ghi chú thêm..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-primary" id="btnSave" onclick="saveProject()">💾 Lưu</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<div class="toast" id="toast"></div>
+
+<script>
+// DATA
+let projects = JSON.parse(localStorage.getItem('airdrop_projects') || '[]');
+let editingId = null;
+let sortField = null;
+let sortDir = 'asc';
+let filterStatus = 'all';
+
+// Seed data from reference image
+if (projects.length === 0) {
+  projects = [
+    {id:genId(),name:'LayerEdge',category:'Infra',wallets:10,balance:'Free',requirements:'Tweet, Like, Retweet',link:'https://layeredge.io',status:'Done',priority:'high',tasks:['Connect wallet','Follow Twitter','Retweet pinned'],notes:'Season 1 ended, wait S2',createdAt:Date.now()},
+    {id:genId(),name:'Pipe',category:'Infra',wallets:10,balance:'Free',requirements:'KYC, Discord',link:'https://pipe.network',status:'Farming',priority:'high',tasks:['Join Discord','Complete KYC','Run node'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Gradient',category:'DePIN',wallets:10,balance:'Free',requirements:'Install extension',link:'https://gradient.network',status:'Farming',priority:'medium',tasks:['Install extension','Keep running'],notes:'Passive farming',createdAt:Date.now()},
+    {id:genId(),name:'Blockmesh',category:'DePIN',wallets:10,balance:'Free',requirements:'Install extension',link:'https://blockmesh.io',status:'Farming',priority:'medium',tasks:['Install extension','Connect wallet'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Taker',category:'DeFi',wallets:5,balance:'$50',requirements:'Swap, LP',link:'https://taker.xyz',status:'Pending',priority:'medium',tasks:['Swap tokens','Add liquidity'],notes:'Need ETH for gas',createdAt:Date.now()},
+    {id:genId(),name:'Bless',category:'Infra',wallets:10,balance:'Free',requirements:'Install extension',link:'https://blesst.network',status:'Farming',priority:'medium',tasks:['Install extension','Run node'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Nodepay',category:'AI',wallets:10,balance:'Free',requirements:'Install extension',link:'https://nodepay.ai',status:'Done',priority:'low',tasks:['Install extension','Connect wallet'],notes:'Points already distributed',createdAt:Date.now()},
+    {id:genId(),name:'Datagram',category:'DePIN',wallets:5,balance:'Free',requirements:'Run node',link:'https://datagram.network',status:'Farming',priority:'medium',tasks:['Install node','Keep running 24/7'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Hyperbolic',category:'AI',wallets:10,balance:'Free',requirements:'Tweet, KYC',link:'https://hyperbolic.xyz',status:'Waiting',priority:'high',tasks:['Complete KYC','Follow Twitter'],notes:'Wait for TGE',createdAt:Date.now()},
+    {id:genId(),name:'Titan',category:'Infra',wallets:5,balance:'Free',requirements:'Run node',link:'https://titan.xyz',status:'Farming',priority:'medium',tasks:['Install node','Maintain uptime'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Coub',category:'Social',wallets:10,balance:'Free',requirements:'Like, Share',link:'https://coub.com',status:'Done',priority:'low',tasks:['Like content','Share posts'],notes:'Points earned',createdAt:Date.now()},
+    {id:genId(),name:'Nock',category:'Infra',wallets:5,balance:'Free',requirements:'Run node',link:'https://nock.io',status:'Farming',priority:'medium',tasks:['Setup node','Maintain'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Mosaic',category:'DeFi',wallets:5,balance:'$100',requirements:'Swap, LP, Stake',link:'https://mosaic.ag',status:'Pending',priority:'high',tasks:['Swap','Add LP','Stake tokens'],notes:'Need capital',createdAt:Date.now()},
+    {id:genId(),name:'Beacon',category:'Layer 2',wallets:10,balance:'Free',requirements:'Bridge, Swap',link:'https://beacon.xyz',status:'New',priority:'high',tasks:['Bridge assets','Make swaps'],notes:'Just launched testnet',createdAt:Date.now()},
+    {id:genId(),name:'Nodle',category:'DePIN',wallets:10,balance:'Free',requirements:'Install app',link:'https://nodle.com',status:'Done',priority:'low',tasks:['Install app','Run in background'],notes:'Old project',createdAt:Date.now()},
+    {id:genId(),name:'Alter',category:'Social',wallets:5,balance:'Free',requirements:'KYC, Social tasks',link:'https://alter.xyz',status:'Pending',priority:'medium',tasks:['KYC verification','Social tasks'],notes:'',createdAt:Date.now()},
+    {id:genId(),name:'Switchboard',category:'Infra',wallets:5,balance:'Free',requirements:'Run node',link:'https://switchboard.xyz',status:'Farming',priority:'medium',tasks:['Deploy oracle','Maintain node'],notes:'',createdAt:Date.now()},
+  ];
+  save();
+}
+
+function genId(){return Math.random().toString(36).substr(2,9)}
+function save(){localStorage.setItem('airdrop_projects',JSON.stringify(projects))}
+
+// STATS
+function renderStats(){
+  const total=projects.length;
+  const farming=projects.filter(p=>p.status==='Farming').length;
+  const done=projects.filter(p=>p.status==='Done').length;
+  const pending=projects.filter(p=>p.status==='Pending').length;
+  const totalWallets=projects.reduce((s,p)=>s+(parseInt(p.wallets)||0),0);
+  const high=projects.filter(p=>p.priority==='high').length;
+
+  document.getElementById('statsBar').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Tổng dự án</div><div class="stat-value" style="color:var(--accent)">${total}</div><div class="stat-sub">${totalWallets} ví đang quản lý</div></div>
+    <div class="stat-card"><div class="stat-label">Đang Farm</div><div class="stat-value" style="color:var(--accent2)">${farming}</div><div class="stat-sub">Đang chạy</div></div>
+    <div class="stat-card"><div class="stat-label">Hoàn thành</div><div class="stat-value" style="color:var(--green)">${done}</div><div class="stat-sub">Đã xong task</div></div>
+    <div class="stat-card"><div class="stat-label">Chờ đợi</div><div class="stat-value" style="color:var(--yellow)">${pending}</div><div class="stat-sub">Cần action</div></div>
+    <div class="stat-card"><div class="stat-label">Ưu tiên cao</div><div class="stat-value" style="color:var(--red)">${high}</div><div class="stat-sub">Focus vào đây</div></div>
+  `;
+}
+
+// FILTERS
+const statusFilters=['all','Farming','Pending','Done','Waiting','New','Failed'];
+function renderFilters(){
+  document.getElementById('filterGroup').innerHTML=statusFilters.map(s=>
+    `<span class="filter-chip ${filterStatus===s?'active':''}" onclick="setFilter('${s}')">${s==='all'?'Tất cả':s}</span>`
+  ).join('');
+}
+function setFilter(s){filterStatus=s;renderFilters();renderTable()}
+
+// SORT
+function sortBy(field){
+  if(sortField===field)sortDir=sortDir==='asc'?'desc':'asc';
+  else{sortField=field;sortDir='asc'}
+  document.querySelectorAll('th').forEach(th=>th.classList.remove('sorted'));
+  document.getElementById('th-'+field)?.classList.add('sorted');
+  renderTable();
+}
+
+// RENDER TABLE
+function renderTable(){
+  const search=document.getElementById('searchBox').value.toLowerCase();
+  let filtered=projects.filter(p=>{
+    if(filterStatus!=='all'&&p.status!==filterStatus)return false;
+    if(search&&!p.name.toLowerCase().includes(search)&&!p.category.toLowerCase().includes(search)&&!(p.notes||'').toLowerCase().includes(search))return false;
+    return true;
+  });
+
+  if(sortField){
+    filtered.sort((a,b)=>{
+      let va=a[sortField]||'',vb=b[sortField]||'';
+      if(sortField==='wallets'){va=parseInt(va)||0;vb=parseInt(vb)||0}
+      if(sortField==='balance'){va=parseFloat(String(va).replace(/[^0-9.]/g,''))||0;vb=parseFloat(String(vb).replace(/[^0-9.]/g,''))||0}
+      if(typeof va==='string')va=va.toLowerCase();
+      if(typeof vb==='string')vb=vb.toLowerCase();
+      if(va<vb)return sortDir==='asc'?-1:1;
+      if(va>vb)return sortDir==='asc'?1:-1;
+      return 0;
+    });
+  }
+
+  const tbody=document.getElementById('tableBody');
+  const empty=document.getElementById('emptyState');
+
+  if(filtered.length===0){
+    tbody.innerHTML='';
+    empty.style.display='block';
+    return;
+  }
+  empty.style.display='none';
+
+  tbody.innerHTML=filtered.map(p=>{
+    const catClass={DeFi:'cat-defi','Layer 2':'cat-layer2',Infra:'cat-infra',Social:'cat-social',AI:'cat-ai',DePIN:'cat-depin',Gaming:'cat-gaming'}[p.category]||'cat-other';
+    const statusClass={Done:'badge-done',Pending:'badge-pending',Farming:'badge-farming',Waiting:'badge-waiting',Failed:'badge-failed',New:'badge-new'}[p.status]||'badge-waiting';
+    const priClass={high:'priority-high',medium:'priority-medium',low:'priority-low'}[p.priority]||'priority-medium';
+
+    const tasksDone=(p.tasks||[]).length;
+    const tasksTotal=(p.tasks||[]).length;
+    const tasksHtml=tasksTotal>0?`<span style="font-size:12px;color:var(--text2)">${tasksTotal} task</span>`:'<span style="font-size:12px;color:var(--text2)">—</span>';
+
+    return `<tr>
+      <td><div class="project-name"><span class="priority-dot ${priClass}"></span>${esc(p.name)}<small>${p.category}</small></div></td>
+      <td><span class="badge-cat ${catClass}">${esc(p.category)}</span></td>
+      <td><span class="wallet-count">${p.wallets||0}</span></td>
+      <td><span class="balance">${esc(p.balance||'—')}</span></td>
+      <td style="font-size:13px;max-width:180px">${esc(p.requirements||'—')}</td>
+      <td>${p.link?`<a href="${esc(p.link)}" target="_blank" class="link-btn">🔗 Link</a>`:'—'}</td>
+      <td><span class="badge ${statusClass}">${esc(p.status)}</span></td>
+      <td>${tasksHtml}</td>
+      <td><div class="notes-cell" title="${esc(p.notes||'')}">${esc(p.notes||'—')}</div></td>
+      <td><div class="actions-cell">
+        <button class="btn btn-outline btn-sm" onclick="editProject('${p.id}')" title="Sửa">✏️</button>
+        <button class="btn btn-outline btn-sm" onclick="duplicateProject('${p.id}')" title="Nhân bản">📋</button>
+        <button class="btn btn-outline btn-sm" onclick="deleteProject('${p.id}')" title="Xóa" style="color:var(--red)">🗑️</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+// MODAL
+function openModal(id){
+  editingId=id||null;
+  document.getElementById('modalTitle').textContent=id?'Sửa dự án':'Thêm dự án mới';
+  document.getElementById('modalOverlay').classList.add('show');
+
+  if(id){
+    const p=projects.find(x=>x.id===id);
+    if(p){
+      document.getElementById('f-name').value=p.name;
+      document.getElementById('f-category').value=p.category;
+      document.getElementById('f-wallets').value=p.wallets||'';
+      document.getElementById('f-balance').value=p.balance||'';
+      document.getElementById('f-priority').value=p.priority||'medium';
+      document.getElementById('f-status').value=p.status||'Farming';
+      document.getElementById('f-requirements').value=p.requirements||'';
+      document.getElementById('f-link').value=p.link||'';
+      document.getElementById('f-notes').value=p.notes||'';
+      renderTaskInputs(p.tasks||[]);
+    }
+  } else {
+    document.getElementById('f-name').value='';
+    document.getElementById('f-category').value='DeFi';
+    document.getElementById('f-wallets').value='';
+    document.getElementById('f-balance').value='';
+    document.getElementById('f-priority').value='medium';
+    document.getElementById('f-status').value='Farming';
+    document.getElementById('f-requirements').value='';
+    document.getElementById('f-link').value='';
+    document.getElementById('f-notes').value='';
+    renderTaskInputs([]);
+  }
+  document.getElementById('f-name').focus();
+}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('show');editingId=null}
+
+function renderTaskInputs(tasks){
+  const list=document.getElementById('taskList');
+  if(tasks.length===0)tasks=[''];
+  list.innerHTML=tasks.map((t,i)=>`
+    <div class="task-item">
+      <input type="checkbox" disabled>
+      <input type="text" value="${esc(t)}" placeholder="Task ${i+1}...">
+      <button class="task-remove" onclick="this.parentElement.remove()">✕</button>
+    </div>
+  `).join('');
+}
+function addTaskInput(){
+  const list=document.getElementById('taskList');
+  const div=document.createElement('div');
+  div.className='task-item';
+  div.innerHTML=`<input type="checkbox" disabled><input type="text" placeholder="Task mới..."><button class="task-remove" onclick="this.parentElement.remove()">✕</button>`;
+  list.appendChild(div);
+  div.querySelector('input[type=text]').focus();
+}
+
+function getTasksFromInputs(){
+  return Array.from(document.querySelectorAll('#taskList .task-item input[type=text]')).map(i=>i.value.trim()).filter(Boolean);
+}
+
+function saveProject(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){showToast('Vui lòng nhập tên dự án!','error');return}
+
+  const data={
+    name,
+    category:document.getElementById('f-category').value,
+    wallets:parseInt(document.getElementById('f-wallets').value)||0,
+    balance:document.getElementById('f-balance').value.trim()||'Free',
+    priority:document.getElementById('f-priority').value,
+    status:document.getElementById('f-status').value,
+    requirements:document.getElementById('f-requirements').value.trim(),
+    link:document.getElementById('f-link').value.trim(),
+    notes:document.getElementById('f-notes').value.trim(),
+    tasks:getTasksFromInputs()
+  };
+
+  if(editingId){
+    const idx=projects.findIndex(p=>p.id===editingId);
+    if(idx>=0){projects[idx]={...projects[idx],...data}}
+    showToast('Đã cập nhật dự án!','success');
+  } else {
+    projects.push({id:genId(),...data,createdAt:Date.now()});
+    showToast('Đã thêm dự án mới!','success');
+  }
+  save();closeModal();renderAll();
+}
+
+// ACTIONS
+function editProject(id){openModal(id)}
+function duplicateProject(id){
+  const p=projects.find(x=>x.id===id);
+  if(p){projects.push({...p,id:genId(),name:p.name+' (Copy)',createdAt:Date.now()});save();renderAll();showToast('Đã nhân bản!','success')}
+}
+function deleteProject(id){
+  if(confirm('Xóa dự án này?')){
+    projects=projects.filter(p=>p.id!==id);save();renderAll();showToast('Đã xóa!','info');
+  }
+}
+
+// EXPORT / IMPORT
+function exportData(){
+  const blob=new Blob([JSON.stringify(projects,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`airdrop-projects-${new Date().toISOString().slice(0,10)}.json`;a.click();
+  showToast('Đã export!','success');
+}
+function importData(){document.getElementById('importFile').click()}
+function handleImport(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(Array.isArray(data)){projects=data;save();renderAll();showToast(`Đã import ${data.length} dự án!`,'success')}
+      else showToast('File không hợp lệ!','error');
+    }catch(err){showToast('Lỗi đọc file!','error')}
+  };
+  reader.readAsText(file);e.target.value='';
+}
+
+// TOAST
+function showToast(msg,type='info'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className=`toast toast-${type} show`;
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// RENDER ALL
+function renderAll(){renderStats();renderFilters();renderTable()}
+
+// INIT
+renderAll();
+
+// KEYBOARD
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeModal();
+  if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();document.getElementById('searchBox').focus()}
+});
+</script>
+</body>
+</html>
