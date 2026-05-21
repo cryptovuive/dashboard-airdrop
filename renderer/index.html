@@ -369,9 +369,10 @@ tbody tr:hover .actions-cell .btn{opacity:1}
       <span class="running-dot" id="runningDot" style="display:none"></span>
     </div>
     <div class="terminal-actions">
-      <button class="btn btn-ghost btn-sm btn-icon" onclick="clearTerminal()" title="Xóa log">🗑️</button>
-      <button class="btn btn-ghost btn-sm btn-icon" onclick="stopRunningScript()" title="Dừng" id="btnStop" style="display:none;color:var(--red)">⏹️</button>
-      <button class="btn btn-ghost btn-sm btn-icon" onclick="toggleTerminal()" title="Đóng">✕</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearTerminal()" title="Xóa log">🗑️</button>
+      <button class="btn btn-ghost btn-sm" onclick="openLogFile(terminalProject)" title="Mở file log bằng editor">📄 File</button>
+      <button class="btn btn-ghost btn-sm" onclick="stopRunningScript()" title="Dừng" id="btnStop" style="display:none;color:var(--red)">⏹️</button>
+      <button class="btn btn-ghost btn-sm" onclick="toggleTerminal()" title="Ẩn terminal (code vẫn chạy)">👁️</button>
     </div>
   </div>
   <div class="terminal-body" id="terminalBody"></div>
@@ -652,7 +653,11 @@ function renderTable(){
         <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();dupProject('${p.id}')" title="Nhân bản">📑</button>
         <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();delProject('${p.id}')" title="Xóa" style="color:var(--red)">🗑️</button>
       </div></td>
-      <td>${p.toolFolder?`<button class="btn-run ${runningProjects.has(p.id)?'running':''}" onclick="event.stopPropagation();handleRun('${p.id}')" title="${esc(p.toolFolder)}">${runningProjects.has(p.id)?'⏹️ Dừng':'▶️ Run'}</button><span class="tool-path">${esc(p.toolFolder.split(/[/\\\\]/).pop())}</span>`:'<span style="color:var(--text3);font-size:11px">—</span>'}</td>
+      <td>${p.toolFolder?`<div style="display:flex;align-items:center;gap:3px">
+        <button class="btn-run ${runningProjects.has(p.id)?'running':''}" onclick="event.stopPropagation();handleRun('${p.id}')" title="${runningProjects.has(p.id)?'Dừng':'Chạy'} ${esc(p.toolFolder)}">${runningProjects.has(p.id)?'⏹️':'▶️'}</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();toggleTerminalFor('${p.id}')" title="Hiện/ẩn terminal" style="font-size:13px">${terminalProject===p.id&&terminalOpen?'👁️':'👁️‍🗨️'}</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();viewLog('${p.id}')" title="Xem log" style="font-size:12px">📜</button>
+      </div><span class="tool-path">${esc(p.toolFolder.split(/[/\\\\]/).pop())}</span>`:'<span style="color:var(--text3);font-size:11px">—</span>'}</td>
     </tr>`;
   }).join('');
 }
@@ -787,7 +792,7 @@ function openDetail(id){
     ${roiHtml}
     <div class="detail-section"><div class="detail-section-title">Yêu cầu</div><div style="font-size:12px;color:var(--text2)">${esc(p.requirements||'Không có')}</div></div>
     ${p.link?`<div class="detail-section"><div class="detail-section-title">Link</div><a onclick="openLink('${esc(p.link)}')" style="color:var(--accent);font-size:12px;cursor:pointer;word-break:break-all">${esc(p.link)}</a></div>`:''}
-    ${p.toolFolder?`<div class="detail-section"><div class="detail-section-title">Tool Folder</div><div style="display:flex;align-items:center;gap:8px"><code style="font-size:11px;color:var(--cyan);background:var(--bg);padding:4px 8px;border-radius:4px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.toolFolder)}</code><button class="btn btn-ghost btn-sm" onclick="openFolder('${esc(p.toolFolder)}')">📂</button></div><div style="margin-top:8px"><button class="btn btn-primary btn-sm" onclick="handleRun('${p.id}')" style="gap:6px">▶️ Chạy tool</button></div></div>`:''}
+    ${p.toolFolder?`<div class="detail-section"><div class="detail-section-title">Tool Folder</div><div style="display:flex;align-items:center;gap:8px"><code style="font-size:11px;color:var(--cyan);background:var(--bg);padding:4px 8px;border-radius:4px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.toolFolder)}</code><button class="btn btn-ghost btn-sm" onclick="openFolder('${esc(p.toolFolder)}')">📂</button></div><div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="handleRun('${p.id}')" style="gap:6px">▶️ Chạy tool</button><button class="btn btn-ghost btn-sm" onclick="viewLog('${p.id}')">📜 Xem log</button><button class="btn btn-ghost btn-sm" onclick="openLogFile('${p.id}')">📄 Mở file log</button></div></div>`:''}
     <div class="detail-section"><div class="detail-section-title">Tasks (${(p.tasks||[]).filter(t=>t.done).length}/${(p.tasks||[]).length})</div><div class="detail-tasks">${tasksHtml}</div></div>
     ${p.notes?`<div class="detail-section"><div class="detail-section-title">Ghi chú</div><div style="font-size:12px;color:var(--text2)">${esc(p.notes)}</div></div>`:''}
     <div style="display:flex;gap:6px;margin-top:12px">
@@ -835,6 +840,7 @@ loadData();
 let runningProjects = new Set();
 let terminalOpen = false;
 let currentRunProject = null;
+let terminalProject = null;
 
 async function browseFolder(){
   if(window.electronAPI){
@@ -868,7 +874,8 @@ async function handleRun(projectId){
 
   // Open terminal
   openTerminal(projectId, p.name);
-  appendTerminal(`🚀 Đang chạy: ${target.name}\n📁 Folder: ${p.toolFolder}\n${'─'.repeat(50)}\n`, 'system');
+  clearTerminal();
+  appendTerminal(`🚀 Đang chạy: ${target.name}\n📁 Folder: ${p.toolFolder}\n🕐 Bắt đầu: ${new Date().toLocaleTimeString()}\n${'─'.repeat(50)}\n`, 'system');
 
   const result=await window.electronAPI.runScript({
     projectId, folderPath:p.toolFolder, scriptName:target.name, scriptType:target.type
@@ -904,14 +911,67 @@ async function stopRunningScript(projectId){
 
 function openTerminal(projectId, projectName){
   terminalOpen=true;
+  terminalProject=projectId;
   document.getElementById('terminalPanel').classList.add('show');
   document.getElementById('terminalProjectName').textContent=projectName||'';
   currentRunProject=projectId;
+  renderTable();
 }
 
 function toggleTerminal(){
   terminalOpen=!terminalOpen;
   document.getElementById('terminalPanel').classList.toggle('show',terminalOpen);
+  renderTable();
+}
+
+function toggleTerminalFor(projectId){
+  if(terminalOpen&&terminalProject===projectId){
+    // Hide terminal but keep code running
+    terminalOpen=false;
+    document.getElementById('terminalPanel').classList.remove('show');
+  } else {
+    // Show terminal for this project
+    const p=projects.find(x=>x.id===projectId);
+    terminalOpen=true;
+    terminalProject=projectId;
+    document.getElementById('terminalPanel').classList.add('show');
+    document.getElementById('terminalProjectName').textContent?p.name:'';
+    // Load log content
+    loadLogContent(projectId);
+  }
+  renderTable();
+}
+
+async function loadLogContent(projectId){
+  if(!window.electronAPI)return;
+  const log=await window.electronAPI.getLog(projectId);
+  const body=document.getElementById('terminalBody');
+  body.innerHTML='';
+  if(log){
+    log.split('\n').forEach(line=>{
+      const div=document.createElement('div');
+      div.className='line-stdout';
+      div.textContent=line;
+      body.appendChild(div);
+    });
+    body.scrollTop=body.scrollHeight;
+  }
+}
+
+async function viewLog(projectId){
+  if(!window.electronAPI)return;
+  const p=projects.find(x=>x.id===projectId);
+  terminalProject=projectId;
+  document.getElementById('terminalProjectName').textContent?p.name:'';
+  terminalOpen=true;
+  document.getElementById('terminalPanel').classList.add('show');
+  await loadLogContent(projectId);
+  renderTable();
+}
+
+async function openLogFile(projectId){
+  if(!window.electronAPI)return;
+  await window.electronAPI.openLogFile(projectId);
 }
 
 function clearTerminal(){document.getElementById('terminalBody').innerHTML=''}

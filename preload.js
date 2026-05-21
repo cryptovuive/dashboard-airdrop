@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   runScript: (opts) => ipcRenderer.invoke('run-script', opts),
   stopScript: (projectId) => ipcRenderer.invoke('stop-script', projectId),
   isRunning: (projectId) => ipcRenderer.invoke('is-running', projectId),
+  getLog: (projectId) => ipcRenderer.invoke('get-log', projectId),
+  clearLog: (projectId) => ipcRenderer.invoke('clear-log', projectId),
+  openLogFile: (projectId) => ipcRenderer.invoke('open-log-file', projectId),
+  getLogPath: (projectId) => ipcRenderer.invoke('get-log-path', projectId),
   notify: (title, body) => ipcRenderer.invoke('notify', title, body),
   onScriptOutput: (callback) => ipcRenderer.on('script-output', (_, data) => callback(data)),
 });

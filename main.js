@@ -4,6 +4,10 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const dataPath = path.join(app.getPath('userData'), 'projects.json');
+const logsDir = path.join(app.getPath('userData'), 'logs');
+
+// Ensure logs directory exists
+if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
 
 function loadData() {
   try {
@@ -15,6 +19,18 @@ function loadData() {
 function saveData(projects) {
   try { fs.writeFileSync(dataPath, JSON.stringify(projects, null, 2), 'utf-8'); return true; }
   catch (e) { console.error('Save error:', e); return false; }
+}
+
+function getLogPath(projectId) {
+  return path.join(logsDir, `${projectId}.log`);
+}
+
+function appendLog(projectId, text) {
+  try { fs.appendFileSync(getLogPath(projectId), text); } catch {}
+}
+
+function clearLog(projectId) {
+  try { fs.writeFileSync(getLogPath(projectId), ''); } catch {}
 }
 
 let mainWindow;
@@ -135,28 +151,36 @@ ipcMain.handle('run-script', (_, { projectId, folderPath, scriptName, scriptType
     runningProcesses[projectId] = proc;
 
     proc.stdout.on('data', (data) => {
+      const text = data.toString();
+      appendLog(projectId, text);
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('script-output', { projectId, type: 'stdout', data: data.toString() });
+        mainWindow.webContents.send('script-output', { projectId, type: 'stdout', data: text });
       }
     });
 
     proc.stderr.on('data', (data) => {
+      const text = data.toString();
+      appendLog(projectId, `[STDERR] ${text}`);
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('script-output', { projectId, type: 'stderr', data: data.toString() });
+        mainWindow.webContents.send('script-output', { projectId, type: 'stderr', data: text });
       }
     });
 
     proc.on('close', (code) => {
       delete runningProcesses[projectId];
+      const msg = `\n[${new Date().toLocaleTimeString()}] Process exited with code ${code}\n`;
+      appendLog(projectId, msg);
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('script-output', { projectId, type: 'exit', data: `Process exited with code ${code}` });
+        mainWindow.webContents.send('script-output', { projectId, type: 'exit', data: msg });
       }
     });
 
     proc.on('error', (err) => {
       delete runningProcesses[projectId];
+      const msg = `[ERROR] ${err.message}\n`;
+      appendLog(projectId, msg);
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('script-output', { projectId, type: 'error', data: err.message });
+        mainWindow.webContents.send('script-output', { projectId, type: 'error', data: msg });
       }
     });
 
@@ -208,6 +232,26 @@ ipcMain.handle('import-data', async () => {
 ipcMain.handle('notify', (_, title, body) => {
   try { new Notification({ title, body }).show(); } catch {}
 });
+
+ipcMain.handle('get-log', (_, projectId) => {
+  try {
+    const logPath = getLogPath(projectId);
+    if (fs.existsSync(logPath)) return fs.readFileSync(logPath, 'utf-8');
+  } catch {}
+  return '';
+});
+
+ipcMain.handle('clear-log', (_, projectId) => {
+  clearLog(projectId);
+  return true;
+});
+
+ipcMain.handle('open-log-file', (_, projectId) => {
+  const logPath = getLogPath(projectId);
+  if (fs.existsSync(logPath)) shell.openPath(logPath);
+});
+
+ipcMain.handle('get-log-path', (_, projectId) => getLogPath(projectId));
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
